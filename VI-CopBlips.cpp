@@ -1,4 +1,4 @@
-// VI-CopBlips: VODKA mod that marks police on the GTA VI minimap, like GTA V did.
+// VI-CopBlips: GTA VI mod that marks police on the GTA VI minimap, like GTA V did.
 // Drop VI-CopBlips.dll into the "mods" folder beside vodka.exe. Edit settings below, then run build.bat.
 // Natives and memory layout (GTA VI 1.0.2.1) come from VISE research (MIT, github.com/letilav0/VISE) and
 // ragetools/vi-natives. The runtime (native calls, hook) is VI Trainer's.

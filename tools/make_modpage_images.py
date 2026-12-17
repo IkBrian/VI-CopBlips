@@ -100,7 +100,7 @@ def banner():
     text(c, (90, 175), 'VI-CopBlips', font(BOLD, 104))
     text(c, (96, 330), 'Police back on your GTA VI minimap', font(REG, 38))
     for i, line in enumerate(['Red and blue flashing cop dots', 'One bigger dot per police car',
-                              'One drop-in DLL for VODKA']):
+                              'One drop-in DLL, nothing else needed']):
         y = 410 + i * 58
         d = ImageDraw.Draw(c)
         d.ellipse([106, y + 18, 120, y + 32], fill=(255, 255, 255))
