@@ -92,3 +92,5 @@ build.bat
 
 See [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt). VI-CopBlips is released under the [MIT License](LICENSE).
 It is a fan-made mod and is not affiliated with Rockstar Games or Take-Two Interactive.
+
+<sub>PortWatch verification: portwatch-verify-m6642jpaqcep</sub>
