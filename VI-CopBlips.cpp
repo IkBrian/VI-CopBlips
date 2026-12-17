@@ -24,6 +24,7 @@ namespace {
 constexpr std::uint64_t PLAYER_PED_ID = 0x2DFE46C8D8A0DAA1;            // (int 0) -> Guid
 constexpr std::uint64_t GET_ENTITY_COORDS = 0x6C660BB25792A0F9;        // (Guid, true) -> Vec3
 constexpr std::uint64_t GET_PED_RELATIONSHIP_GROUP_HASH = 0x9D26A0FB82422FB7;  // (Guid) -> u32
+constexpr std::uint64_t IS_PED_A_COP = 0xCC532654BF7AE433;             // (Guid) -> bool: the ped's police flag
 constexpr std::uint64_t IS_PED_DEAD_OR_DYING = 0x7736AFC7CCE82124;     // (Guid, true) -> bool
 constexpr std::uint64_t BLIP_ADD_FOR_COORDS = 0x09692FFDAAB262AC;      // (u32 style, Vec3) -> blip (low 32 bits)
 constexpr std::uint64_t SET_BLIP_COORDS = 0x1DC2B631B0098B0A;          // (blip, Vec3)
@@ -34,7 +35,7 @@ constexpr std::uint64_t GET_VEHICLE_PED_IS_IN = 0xE5D157829F6B52FE;    // (Guid,
 constexpr std::uint64_t SET_BLIP_SCALE = 0x84D05DA82C78BBE9;           // (blip, float) -> bool
 constexpr std::uint64_t BLIP_SET_TEXT_BY_HASH = 0xDDBB343E2839E45E;    // (blip, u32 text label)
 constexpr std::uint64_t DOES_TEXT_LABEL_EXIST = 0x8BA6C1B45C849525;    // (u32 text label) -> bool
-constexpr std::uint64_t kNatives[] = {PLAYER_PED_ID, GET_ENTITY_COORDS, GET_PED_RELATIONSHIP_GROUP_HASH, IS_PED_DEAD_OR_DYING,
+constexpr std::uint64_t kNatives[] = {PLAYER_PED_ID, GET_ENTITY_COORDS, GET_PED_RELATIONSHIP_GROUP_HASH, IS_PED_A_COP, IS_PED_DEAD_OR_DYING,
                                       BLIP_ADD_FOR_COORDS, SET_BLIP_COORDS, REMOVE_BLIP,
                                       BLIP_ADD_MODIFIER, BLIP_REMOVE_MODIFIER, SET_BLIP_SCALE, BLIP_SET_TEXT_BY_HASH,
                                       DOES_TEXT_LABEL_EXIST, GET_VEHICLE_PED_IS_IN};
@@ -158,7 +159,10 @@ void step(ULONGLONG now) {
                 GuidArgs a{storage + std::uintptr_t(i) * stride, {}};
                 if (rt::guarded(entity_to_guid_call, &a) && a.out.ok() && !(a.out == player)) {
                     s.ped = a.out;
-                    s.cop = rt::call<std::uint32_t>(GET_PED_RELATIONSHIP_GROUP_HASH, s.ped) == kCopGroup;
+                    // medics are in the COP group too; the police flag tells them apart
+                    if (rt::call<std::uint32_t>(GET_PED_RELATIONSHIP_GROUP_HASH, s.ped) == kCopGroup) {
+                        s.cop = rt::call<bool>(IS_PED_A_COP, s.ped);
+                    }
                 }
             }
         }
