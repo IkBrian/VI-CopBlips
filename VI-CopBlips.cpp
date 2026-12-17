@@ -27,7 +27,6 @@ constexpr std::uint64_t GET_PED_RELATIONSHIP_GROUP_HASH = 0x9D26A0FB82422FB7;  /
 constexpr std::uint64_t IS_PED_DEAD_OR_DYING = 0x7736AFC7CCE82124;     // (Guid, true) -> bool
 constexpr std::uint64_t BLIP_ADD_FOR_COORDS = 0x09692FFDAAB262AC;      // (u32 style, Vec3) -> blip (low 32 bits)
 constexpr std::uint64_t SET_BLIP_COORDS = 0x1DC2B631B0098B0A;          // (blip, Vec3)
-constexpr std::uint64_t DOES_BLIP_EXIST = 0xBF7F4C4E327D05E8;          // (blip) -> bool
 constexpr std::uint64_t REMOVE_BLIP = 0xB8555AB50D3C3625;              // (u64* blip cell)
 constexpr std::uint64_t BLIP_ADD_MODIFIER = 0x40E921D099D2C9B5;        // (blip, u32 modifier) -> bool
 constexpr std::uint64_t BLIP_REMOVE_MODIFIER = 0xC2873E904FA62842;     // (blip, u32 modifier) -> bool
@@ -36,7 +35,7 @@ constexpr std::uint64_t SET_BLIP_SCALE = 0x84D05DA82C78BBE9;           // (blip,
 constexpr std::uint64_t BLIP_SET_TEXT_BY_HASH = 0xDDBB343E2839E45E;    // (blip, u32 text label)
 constexpr std::uint64_t DOES_TEXT_LABEL_EXIST = 0x8BA6C1B45C849525;    // (u32 text label) -> bool
 constexpr std::uint64_t kNatives[] = {PLAYER_PED_ID, GET_ENTITY_COORDS, GET_PED_RELATIONSHIP_GROUP_HASH, IS_PED_DEAD_OR_DYING,
-                                      BLIP_ADD_FOR_COORDS, SET_BLIP_COORDS, DOES_BLIP_EXIST, REMOVE_BLIP,
+                                      BLIP_ADD_FOR_COORDS, SET_BLIP_COORDS, REMOVE_BLIP,
                                       BLIP_ADD_MODIFIER, BLIP_REMOVE_MODIFIER, SET_BLIP_SCALE, BLIP_SET_TEXT_BY_HASH,
                                       DOES_TEXT_LABEL_EXIST, GET_VEHICLE_PED_IS_IN};
 
@@ -80,6 +79,7 @@ struct Slot {
 };
 std::vector<Slot> g_slots;
 bool g_red = true;
+int g_replaced = 0;  // dots that stopped moving and were made again, for the log
 
 void remove_blip(Slot& s) {
     if (s.blip) rt::call(REMOVE_BLIP, &s.blip);
@@ -187,9 +187,12 @@ void step(ULONGLONG now) {
                 }
         const Vec3 at = cops[i].at;
         Slot& s = g_slots[cops[i].slot];
-        if (s.blip && !rt::call<bool>(DOES_BLIP_EXIST, std::uint32_t(s.blip))) s.blip = 0;  // the game dropped it
+        // a dot that can't be moved any more is replaced; remove it first so it can't stay behind
+        if (s.blip && !rt::call<bool>(SET_BLIP_COORDS, std::uint32_t(s.blip), at)) {
+            remove_blip(s);
+            ++g_replaced;
+        }
         if (s.blip) {
-            rt::call<bool>(SET_BLIP_COORDS, std::uint32_t(s.blip), at);
             if (flash) set_colour(s.blip, g_red);
         } else if (dots < MaxBlips) {
             s.blip = rt::call<std::uint64_t>(BLIP_ADD_FOR_COORDS, kDotStyle, at) & 0xFFFFFFFF;
@@ -210,23 +213,48 @@ void step(ULONGLONG now) {
     static ULONGLONG next_report = 0;
     if (now >= next_report) {
         next_report = now + 60000;
-        rt::log("%zu cops nearby, %d dots.", cops.size(), dots);
+        rt::log("%zu cops nearby, %d dots, %d replaced in the last minute.", cops.size(), dots, g_replaced);
+        g_replaced = 0;
     }
 }
 
 // Blips belong to the game script that made them, so all work runs on one script (the "owner"). If the
 // owner stops running, the game cleans up its blips and another script takes over.
+// Dots left behind by a script that paused instead of ending. A blip can only be removed from the script
+// that made it, so they're removed the next time that script runs.
+struct Orphan {
+    void* owner;
+    std::uint64_t blip;
+};
+std::vector<Orphan> g_orphans;
+
+void remove_orphans(void* thread) {
+    bool mine = false;
+    for (const auto& o : g_orphans) mine |= o.owner == thread;
+    if (!mine || !rt::script_ready()) return;
+    for (auto it = g_orphans.begin(); it != g_orphans.end();) {
+        if (it->owner != thread) { ++it; continue; }
+        rt::call(REMOVE_BLIP, &it->blip);
+        it = g_orphans.erase(it);
+    }
+}
+
 void tick(void* thread) {
     static void* owner = nullptr;
     static ULONGLONG owner_seen = 0, next_step = 0;
     const ULONGLONG now = GetTickCount64();
+    if (!g_orphans.empty()) remove_orphans(thread);
     if (thread == owner) {
         owner_seen = now;
     } else {
         if (owner && now - owner_seen < 2000) return;
         if (!rt::script_ready()) return;
         if (owner) rt::log("The script that held the dots stopped; switching to another one.");
-        for (auto& s : g_slots) s.blip = 0;  // its blips went with it
+        for (auto& s : g_slots) {
+            // if that script ended, the game already removed these; if it only paused, they're cleaned up later
+            if (s.blip && g_orphans.size() < 256) g_orphans.push_back({owner, s.blip});
+            s.blip = 0;
+        }
         owner = thread;
         owner_seen = now;
     }
