@@ -1,4 +1,4 @@
-﻿// VI-CopBlips: VODKA mod that marks police on the GTA VI minimap, like GTA V did.
+// VI-CopBlips: VODKA mod that marks police on the GTA VI minimap, like GTA V did.
 // Drop VI-CopBlips.dll into the "mods" folder beside vodka.exe. Edit settings below, then run build.bat.
 // Natives and memory layout (GTA VI 1.0.2.1) come from VISE research (MIT, github.com/letilav0/VISE) and
 // ragetools/vi-natives. The runtime (native calls, hook) is VI Trainer's.
@@ -43,8 +43,7 @@ constexpr std::uint64_t kNatives[] = {PLAYER_PED_ID, GET_ENTITY_COORDS, GET_PED_
 constexpr std::uintptr_t PED_POOL = 0x0ABB6918;       // pointer to {storage, u32 stride, u32 capacity, ..., +0x28 slot states, +0x30 mask}
 constexpr std::uintptr_t ENTITY_TO_GUID = 0x002A6520;  // void (entity*, Guid* out, int 2)
 constexpr std::uint32_t kCopGroup = 0xA49E591C;        // joaat("COP"), confirmed in game
-// The game's person-dot blip style and its red/blue colour modifiers (game values, as documented in
-// PhialsBasement/cop-blips' README; no code from it).
+// The game's person-dot blip style and its red/blue colour modifiers.
 constexpr std::uint32_t kDotStyle = 0x811F9939;
 constexpr std::uint32_t kRed = 0x291894AD, kBlue = 0x2262B668;
 // The map shows a blip's name from one of the game's text labels; these are guesses at one that says

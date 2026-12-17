@@ -1,8 +1,6 @@
 VI-CopBlips uses GTA VI 1.0.2.1 research from VISE: the script interpreter hook point, the ped pool
 layout and the map blip findings. https://github.com/letilav0/VISE
 Native names and argument layouts come from https://github.com/ragetools/vi-natives.
-The blip style and colour values are game values documented in the README of
-https://github.com/PhialsBasement/cop-blips; no code from that project is used.
 
 MIT License
 

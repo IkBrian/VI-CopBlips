@@ -89,8 +89,6 @@ build.bat
 - **[VISE](https://github.com/letilav0/VISE)** by letilav0 (MIT): the script interpreter hook point, the ped pool
   layout, and the map blip research for this game build.
 - **[ragetools/vi-natives](https://github.com/ragetools/vi-natives):** native names and argument layouts.
-- **[cop-blips](https://github.com/PhialsBasement/cop-blips)** by PhialsBasement: its README documents the game's
-  person-dot blip style and red/blue colour values that VI-CopBlips uses. No code from it is used.
 - The game-calling runtime comes from **[VI Trainer](https://github.com/IkBrian/VI-Trainer)**.
 
 See [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt). VI-CopBlips is released under the [MIT License](LICENSE).
