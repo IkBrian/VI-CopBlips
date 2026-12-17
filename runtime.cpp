@@ -27,7 +27,6 @@ constexpr std::size_t kPatchSize = 19;
 constexpr std::uintptr_t kInterpRva = 0x03DE2550;
 constexpr std::uint8_t kInterpPrologue[kPatchSize] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57,
                                                       0x55, 0x53, 0x48, 0x81, 0xEC, 0xD8, 0x04, 0x00, 0x00};
-constexpr std::uintptr_t kGameTlsIndexRva = 0x06E08B2C;  // the game's _tls_index (VISE research)
 
 std::uintptr_t g_update{};
 std::uint8_t g_saved[kPatchSize]{};
@@ -112,46 +111,15 @@ bool stub_hash(const std::uint8_t* fn, std::uint32_t size, const Image& img, std
 
 }  // namespace
 
-std::uint32_t index_of_game_slot() {
-    std::uint32_t index = 0xFFFFFFFF;
-    read_memory(g_image.base + kGameTlsIndexRva, &index, 4);
-    return index;
-}
+// The game's own "current script's handler" getter, which the blip natives use to find their blip
+// manager (it returns 0 when the current script has none). Calling it is how we know they're safe:
+// under VODKA a fault inside the game ends the process, even inside our __try.
+constexpr std::uintptr_t kScriptHandlerRva = 0x00A54D90;
+constexpr std::uint8_t kScriptHandlerPrologue[] = {0x56, 0x48, 0x83, 0xEC, 0x30, 0x48, 0x8D, 0x74, 0x24, 0x2C, 0x48, 0x89, 0xF1, 0xE8};
+bool g_handler_ok{};
 
-// The script record in one TLS slot, or <= 0 when it has none.
-long long record_in_slot(const std::uintptr_t* tls, std::uint32_t index) {
-    std::uintptr_t block = 0, machine = 0, vtable = 0, record = 0, handler = 0;
-    std::uint32_t state = 7;
-    if (!read_memory(reinterpret_cast<std::uintptr_t>(tls + index), &block, 8) || block < 0x10000) return -1;
-    if (!read_memory(block + 0x1478, &machine, 8) || machine < 0x10000 || !read_memory(machine, &vtable, 8)) return -2;
-    if (vtable < g_image.base || vtable >= g_image.base + kBuildImageSize) return -3;
-    if (!read_memory(machine + 8, &record, 8) || record < 0x10000) return -4;
-    if (!read_memory(record + 0x344, &state, 4) || state == 7) return -5;
-    if (!read_memory(record + 0x378, &handler, 8) || !handler) return -6;
-    return static_cast<long long>(record);
-}
-
-// True when a game script with a script handler is current (the blip natives dereference that handler
-// unchecked). Layout from VISE's script-handler probe. Runners that map the game themselves may not put
-// its TLS block in the game's own slot, so like VISE this falls back to scanning every slot once.
 bool script_ready() {
-    static std::atomic<int> found_slot{-1};
-    const auto* tls = reinterpret_cast<const std::uintptr_t*>(__readgsqword(0x58));
-    if (!tls) return false;
-    int slot = found_slot.load();
-    if (slot < 0) {
-        std::uint32_t index = 0;
-        if (read_memory(g_image.base + kGameTlsIndexRva, &index, 4) && index < 128 && record_in_slot(tls, index) > 0) {
-            slot = static_cast<int>(index);
-        } else {
-            for (int i = 0; i < 128 && slot < 0; ++i)
-                if (record_in_slot(tls, static_cast<std::uint32_t>(i)) > 0) slot = i;
-        }
-        if (slot < 0) return false;
-        found_slot = slot;
-        log("Game script data found in TLS slot %d (game's own index: %u).", slot, index_of_game_slot());
-    }
-    return record_in_slot(tls, static_cast<std::uint32_t>(slot)) > 0;
+    return g_handler_ok && reinterpret_cast<void* (*)()>(g_image.base + kScriptHandlerRva)() != nullptr;
 }
 
 namespace {
@@ -383,6 +351,13 @@ bool start(std::string& error) {
     }
     g_update = find_update_function(g_image, error);
     if (!g_update) return false;
+    g_handler_ok = readable(g_image.base + kScriptHandlerRva, sizeof(kScriptHandlerPrologue)) &&
+                   std::memcmp(reinterpret_cast<const void*>(g_image.base + kScriptHandlerRva), kScriptHandlerPrologue,
+                               sizeof(kScriptHandlerPrologue)) == 0;
+    if (!g_handler_ok) {
+        error = "The game's script-handler function isn't as expected.";
+        return false;
+    }
 
     // without unwind data for the game's code, a fault inside a native couldn't reach our handler
     DWORD64 image_base = 0;
