@@ -12,9 +12,11 @@ It's one small DLL with no other mods needed.
 [**Download**](https://github.com/IkBrian/VI-CopBlips/releases/latest) ·
 [Install](#install) ·
 [What you get](#what-you-get) ·
-[Build from source](#build-from-source)
+[Build from source](#build-from-source) ·
+[More mods](#more-gta-vi-mods)
 
 [![Release](https://img.shields.io/github/v/release/IkBrian/VI-CopBlips?style=flat-square&color=c9349b&label=release)](https://github.com/IkBrian/VI-CopBlips/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/IkBrian/VI-CopBlips/total?style=flat-square&color=8e2a8c)](https://github.com/IkBrian/VI-CopBlips/releases)
 [![License](https://img.shields.io/github/license/IkBrian/VI-CopBlips?style=flat-square&color=ff9b55)](LICENSE)
 ![C++](https://img.shields.io/badge/C++-00599C?style=flat-square&logo=cplusplus&logoColor=white)
 
@@ -50,7 +52,7 @@ To remove it, close the game and delete `VI-CopBlips.dll` from the `mods` folder
 
 ## Works with
 
-- **VI Trainer** and **VI-Presence:** tested together, no problems.
+- **[VI Trainer](https://github.com/IkBrian/VI-Trainer)** and **[VI-Presence](https://github.com/IkBrian/VI-Presence)**: tested together, no problems.
 - **VISE:** not compatible. Both hook the same part of the game, so VI-CopBlips doesn't start when VISE is installed,
   and says so in its log.
 
@@ -82,6 +84,27 @@ build.bat
 ```
 
 `tools/make_modpage_images.py` draws the images in `docs/modpage` (needs Python with Pillow).
+
+## More GTA VI mods
+
+All free, open source and made to work together on game build 1.0.2.1.
+
+<table>
+<tr>
+<td align="center" width="33%" valign="top">
+<a href="https://github.com/IkBrian/VI-Trainer"><img src="https://raw.githubusercontent.com/IkBrian/VI-Trainer/main/docs/store/icon.png" width="80" alt="VI Trainer icon"><br><b>VI Trainer</b></a><br>
+<sub>God mode, noclip, 329 vehicles, 106 weapons, a gravity gun and teleports</sub><br><sub><a href="https://github.com/IkBrian/VI-Trainer/releases/latest">Download</a></sub>
+</td>
+<td align="center" width="33%" valign="top">
+<a href="https://github.com/IkBrian/VI-Presence"><img src="https://raw.githubusercontent.com/IkBrian/VI-Presence/main/docs/modpage/icon.png" width="80" alt="VI-Presence icon"><br><b>VI-Presence</b></a><br>
+<sub>Discord Rich Presence: your mission, vehicle, wanted stars and character</sub><br><sub><a href="https://github.com/IkBrian/VI-Presence/releases/latest">Download</a></sub>
+</td>
+<td align="center" width="33%" valign="top">
+<a href="https://github.com/IkBrian/VI-CopBlips"><img src="docs/modpage/icon.png" width="80" alt="VI-CopBlips icon"><br><b>VI-CopBlips</b></a><br>
+<sub>Red and blue flashing cop dots back on the minimap</sub><br><sub><i>you're here</i></sub>
+</td>
+</tr>
+</table>
 
 ## Credits
 
