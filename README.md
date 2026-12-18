@@ -66,10 +66,10 @@ To remove it, close the game and delete `VI-CopBlips.dll` from the `mods` folder
 
 ## Works with
 
-| Mod | |
+| Mod | Status |
 | --- | --- |
 | **[VI Trainer](https://github.com/IkBrian/VI-Trainer)** | ✅ Tested together, no problems |
-| **[VI-Presence](https://github.com/IkBrian/VI-Presence)** | ✅ Tested together, no problems |
+| **[VI&#8209;Presence](https://github.com/IkBrian/VI-Presence)** | ✅ Tested together, no problems |
 | **[VISE](https://github.com/letilav0/VISE)** | ❌ Not compatible. Both hook the same part of the game, so VI-CopBlips doesn't start when VISE is installed, and says so in its log |
 
 ## Settings
