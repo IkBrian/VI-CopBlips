@@ -88,7 +88,8 @@
 3. **Play.** Start the game as usual. The dots appear once you're in the world.
 
 > [!IMPORTANT]
-> Use one or the other, not both. If you switch to the VISE version, take `VI-CopBlips.dll` out of `mods` first.
+> **Running VISE? Only add `VI-CopBlips.asi` to your runner's `plugins` folder.** Don't put `VI-CopBlips.dll` in `mods`
+> as well, and if it's already there from before, delete it.
 
 To remove it, close the game and delete `VI-CopBlips.dll` from `mods` (or `VI-CopBlips.asi` from `plugins`).
 
