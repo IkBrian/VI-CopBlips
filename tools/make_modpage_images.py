@@ -100,7 +100,7 @@ def banner():
     text(c, (90, 175), 'VI-CopBlips', font(BOLD, 104))
     text(c, (96, 330), 'Police back on your GTA VI minimap', font(REG, 38))
     for i, line in enumerate(['Red and blue flashing cop dots', 'One bigger dot per police car',
-                              'One drop-in DLL, nothing else needed']):
+                              'One file, with or without VISE']):
         y = 410 + i * 58
         d = ImageDraw.Draw(c)
         d.ellipse([106, y + 18, 120, y + 32], fill=(255, 255, 255))
@@ -158,6 +158,24 @@ def gallery_flash():
     c.convert('RGB').save(out + 'gallery-3-flash.png')
 
 
-for f in (banner, icon, gallery_minimap, gallery_vehicles, gallery_flash):
+def gallery_install():
+    c = gradient(1280, 720)
+    caption(c, 'With or without VISE', 'Pick the one file that matches your setup. Never both')
+    d = ImageDraw.Draw(c)
+    for i, (who, name, folder) in enumerate([('Without VISE', 'VI-CopBlips.dll', 'mods'),
+                                             ('With VISE', 'VI-CopBlips.asi', 'plugins')]):
+        x = 150 + i * 520
+        box = (x, 250, x + 460, 610)
+        shadow(c, box, 28, 24)
+        d.rounded_rectangle(box, 28, fill=(0x1d, 0x0a, 0x33, 235))
+        text(c, (x + 230, 290), who, font(BOLD, 36), anchor='ma')
+        d.rounded_rectangle((x + 50, 370, x + 410, 450), 18, fill=(0x2b, 0x30, 0x38))
+        text(c, (x + 230, 393), name, font(BOLD, 30), fill=(RED, BLUE)[i], anchor='ma')
+        text(c, (x + 230, 485), "goes in your runner's", font(REG, 26), fill=(255, 255, 255, 210), anchor='ma')
+        text(c, (x + 230, 525), folder + ' folder', font(BOLD, 30), anchor='ma')
+    c.convert('RGB').save(out + 'gallery-4-install.png')
+
+
+for f in (banner, icon, gallery_minimap, gallery_vehicles, gallery_flash, gallery_install):
     f()
 print('done')
