@@ -61,7 +61,7 @@
 | :--- | :--- |
 | **Game** | GTA VI PC, build **1.0.2.1** only (on any other build it doesn't start and the game runs as normal) |
 | **Mode** | Story mode, with your own copy of the game |
-| **Runner** | Any runner that runs this build and loads DLLs from its `mods` folder |
+| **Runner** | Any runner that runs this build and loads DLLs from its `mods` folder, or VISE (with the `.asi`) |
 | **System** | Windows 10 or 11 |
 
 ### Works with
@@ -70,7 +70,7 @@
 | --- | --- |
 | **[VI Trainer](https://github.com/IkBrian/VI-Trainer)** | ✅ Tested together, no problems |
 | **[VI&#8209;Presence](https://github.com/IkBrian/VI-Presence)** | ✅ Tested together, no problems |
-| **[VISE](https://github.com/letilav0/VISE)** | Use the optional VISE `.asi` build below. |
+| **[VISE](https://github.com/letilav0/VISE)** | ✅ Use the VISE version, `VI-CopBlips.asi` ([see Install](#install)) |
 
 ---
 
@@ -79,16 +79,23 @@
 > [!TIP]
 > Three steps, about a minute.
 
-1. **Download** `VI-CopBlips.dll` from the [latest release](https://github.com/IkBrian/VI-CopBlips/releases/latest).
-2. **Drop it** in your runner's `mods` folder.
+1. **Download** from the [latest release](https://github.com/IkBrian/VI-CopBlips/releases/latest):
+   - **Without VISE:** `VI-CopBlips.dll`
+   - **With VISE:** `VI-CopBlips.asi`
+2. **Drop it in:**
+   - `VI-CopBlips.dll` goes in your runner's `mods` folder.
+   - `VI-CopBlips.asi` goes in your runner's `plugins` folder.
 3. **Play.** Start the game as usual. The dots appear once you're in the world.
 
-To remove it, close the game and delete `VI-CopBlips.dll` from the `mods` folder.
+> [!IMPORTANT]
+> Use one or the other, not both. If you switch to the VISE version, take `VI-CopBlips.dll` out of `mods` first.
+
+To remove it, close the game and delete `VI-CopBlips.dll` from `mods` (or `VI-CopBlips.asi` from `plugins`).
 
 ## Update
 
 1. Close the game.
-2. Replace `VI-CopBlips.dll` in your `mods` folder with the new one.
+2. Replace `VI-CopBlips.dll` in `mods` (or `VI-CopBlips.asi` in `plugins`) with the new one.
 
 ---
 
@@ -112,10 +119,10 @@ The settings are at the top of `VI-CopBlips.cpp`. Change them and [build](#for-d
 
 <br>
 
-- **No dots at all:** check that your game is build 1.0.2.1 and that VISE isn't installed. VI-CopBlips doesn't start in
-  either case.
+- **No dots at all:** check that your game is build 1.0.2.1. If you use VISE, you need `VI-CopBlips.asi` in `plugins`
+  instead of the DLL: the DLL doesn't start when VISE is installed.
 - **No dots right after starting:** they appear once you're in the world, not in the menus or loading screens.
-- **Something else:** look in `mods\VI-CopBlips.log` and [open an issue](https://github.com/IkBrian/VI-CopBlips/issues)
+- **Something else:** look in `mods\VI-CopBlips.log` (the VISE version writes to VISE's log) and [open an issue](https://github.com/IkBrian/VI-CopBlips/issues)
   with it.
 
 </details>
@@ -156,19 +163,25 @@ build.bat
 
 `tools/make_modpage_images.py` draws the images in `docs/modpage` (needs Python with Pillow).
 
+</details>
 
-### VISE build
+<details>
+<summary><b>Build the VISE version</b></summary>
 
-The VISE build uses VISE's script tick and native dispatcher, with the same police detection and map blips. It targets GTA VI Scarlett 1.0.2.1 and VISE ABI 1.7 (tested with VISE 0.6.2).
+<br>
 
-Download the [VISE Developer SDK](https://github.com/letilav0/VISE/releases/tag/v0.6.2), then set `VISE_SDK_INCLUDE` to the folder containing `vise.h`:
+The VISE version uses VISE's script tick and native calls instead of its own hook, with the same police detection and
+dots. It targets game build 1.0.2.1 and VISE ABI 1.7 or newer (tested with VISE 0.6.2, and builds with the 0.9.1 SDK).
+
+Download the [VISE Developer SDK](https://github.com/letilav0/VISE/releases/latest), then set `VISE_SDK_INCLUDE` to the
+folder containing `vise.h`:
 
 ```bat
 set "VISE_SDK_INCLUDE=C:\path\to\vise-sdk\include"
 build.bat vise
 ```
 
-With the game closed, put `VI-CopBlips.asi` in the runner's `plugins` folder. If you previously installed `VI-CopBlips.dll`, move it out of `mods` before launching. To remove the VISE version, close the game and remove the ASI from `plugins`.
+This creates `VI-CopBlips.asi` for the runner's `plugins` folder.
 
 </details>
 
@@ -209,6 +222,7 @@ With the game closed, put `VI-CopBlips.asi` in the runner's `plugins` folder. If
   layout, and the map blip research for this game build.
 - **[ragetools/vi-natives](https://github.com/ragetools/vi-natives):** native names and argument layouts.
 - The game-calling runtime comes from **[VI Trainer](https://github.com/IkBrian/VI-Trainer)**.
+- The VISE version was contributed by **[OGShotz](https://github.com/OGShotz)**.
 - See [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt) for all licenses.
 - Made by **[IkBrian](https://github.com/IkBrian)**.
 
