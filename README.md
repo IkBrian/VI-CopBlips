@@ -70,7 +70,7 @@
 | --- | --- |
 | **[VI Trainer](https://github.com/IkBrian/VI-Trainer)** | ✅ Tested together, no problems |
 | **[VI&#8209;Presence](https://github.com/IkBrian/VI-Presence)** | ✅ Tested together, no problems |
-| **[VISE](https://github.com/letilav0/VISE)** | ❌ Not compatible. Both hook the same part of the game, so VI-CopBlips doesn't start when VISE is installed, and says so in its log |
+| **[VISE](https://github.com/letilav0/VISE)** | Use the optional VISE `.asi` build below. |
 
 ---
 
@@ -155,6 +155,20 @@ build.bat
 ```
 
 `tools/make_modpage_images.py` draws the images in `docs/modpage` (needs Python with Pillow).
+
+
+### VISE build
+
+The VISE build uses VISE's script tick and native dispatcher, with the same police detection and map blips. It targets GTA VI Scarlett 1.0.2.1 and VISE ABI 1.7 (tested with VISE 0.6.2).
+
+Download the [VISE Developer SDK](https://github.com/letilav0/VISE/releases/tag/v0.6.2), then set `VISE_SDK_INCLUDE` to the folder containing `vise.h`:
+
+```bat
+set "VISE_SDK_INCLUDE=C:\path\to\vise-sdk\include"
+build.bat vise
+```
+
+With the game closed, put `VI-CopBlips.asi` in the runner's `plugins` folder. If you previously installed `VI-CopBlips.dll`, move it out of `mods` before launching. To remove the VISE version, close the game and remove the ASI from `plugins`.
 
 </details>
 

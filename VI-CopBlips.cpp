@@ -1,7 +1,7 @@
 // VI-CopBlips: GTA VI mod that marks police on the GTA VI minimap, like GTA V did.
 // Drop VI-CopBlips.dll into the "mods" folder beside vodka.exe. Edit settings below, then run build.bat.
 // Natives and memory layout (GTA VI 1.0.2.1) come from VISE research (MIT, github.com/letilav0/VISE) and
-// ragetools/vi-natives. The runtime (native calls, hook) is VI Trainer's.
+// ragetools/vi-natives. The standalone runtime comes from VI Trainer.
 #include <Windows.h>
 
 #include <cstdint>
@@ -35,10 +35,12 @@ constexpr std::uint64_t GET_VEHICLE_PED_IS_IN = 0xE5D157829F6B52FE;    // (Guid,
 constexpr std::uint64_t SET_BLIP_SCALE = 0x84D05DA82C78BBE9;           // (blip, float) -> bool
 constexpr std::uint64_t BLIP_SET_TEXT_BY_HASH = 0xDDBB343E2839E45E;    // (blip, u32 text label)
 constexpr std::uint64_t DOES_TEXT_LABEL_EXIST = 0x8BA6C1B45C849525;    // (u32 text label) -> bool
+#ifndef COPBLIPS_VISE
 constexpr std::uint64_t kNatives[] = {PLAYER_PED_ID, GET_ENTITY_COORDS, GET_PED_RELATIONSHIP_GROUP_HASH, IS_PED_A_COP, IS_PED_DEAD_OR_DYING,
                                       BLIP_ADD_FOR_COORDS, SET_BLIP_COORDS, REMOVE_BLIP,
                                       BLIP_ADD_MODIFIER, BLIP_REMOVE_MODIFIER, SET_BLIP_SCALE, BLIP_SET_TEXT_BY_HASH,
                                       DOES_TEXT_LABEL_EXIST, GET_VEHICLE_PED_IS_IN};
+#endif
 
 constexpr std::uintptr_t PED_POOL = 0x0ABB6918;       // pointer to {storage, u32 stride, u32 capacity, ..., +0x28 slot states, +0x30 mask}
 constexpr std::uintptr_t ENTITY_TO_GUID = 0x002A6520;  // void (entity*, Guid* out, int 2)
@@ -222,6 +224,48 @@ void step(ULONGLONG now) {
     }
 }
 
+#ifdef COPBLIPS_VISE
+vise_handle_t g_tick_handle{};
+
+void VISE_CALL tick(void*, double) {
+    static ULONGLONG next_step = 0;
+    const ULONGLONG now = GetTickCount64();
+    if (now < next_step) return;
+    next_step = now + StepMs;
+    step(now);
+}
+}  // namespace
+
+VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) {
+    if (!vise_host_compatible(host)) return VISE_ERR_ABI_MISMATCH;
+    if (!info) return VISE_ERR_INVALID_ARG;
+    if (vise_handle_valid(g_tick_handle)) return VISE_ERR_ALREADY_REGISTERED;
+    if (const auto status = rt::attach(host); status != VISE_OK) return status;
+
+    static constexpr char name[] = "VI-CopBlips";
+    static constexpr char version[] = "1.0.3-vise.1";
+    static constexpr char author[] = "IkBrian";
+    *info = {sizeof(*info), VISE_ABI_MAJOR, VISE_ABI_MINOR,
+             {name, sizeof(name) - 1}, {version, sizeof(version) - 1}, {author, sizeof(author) - 1}};
+    const auto status = host->register_tick(host->ctx, tick, nullptr, &g_tick_handle);
+    if (status != VISE_OK) {
+        rt::detach();
+        return status;
+    }
+    rt::log("Ready on the VISE script tick (200 m, 40 dots maximum).");
+    return VISE_OK;
+}
+
+VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host) {
+    if (vise_handle_valid(g_tick_handle)) {
+        host->unregister_tick(host->ctx, g_tick_handle);
+        g_tick_handle = {};
+    }
+    remove_all();
+    g_slots.clear();
+    rt::detach();
+}
+#else
 // Blips belong to the game script that made them, so all work runs on one script (the "owner"). If the
 // owner stops running, the game cleans up its blips and another script takes over.
 // Dots left behind by a script that paused instead of ending. A blip can only be removed from the script
@@ -291,3 +335,4 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
     }
     return TRUE;
 }
+#endif

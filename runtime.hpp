@@ -6,8 +6,16 @@
 #include <cstring>
 #include <string>
 #include <type_traits>
+#ifdef COPBLIPS_VISE
+#include <vise.h>
+#endif
 
 namespace rt {
+
+#ifdef COPBLIPS_VISE
+vise_status_t attach(const vise_host_api_v1* host);
+void detach();
+#endif
 
 // GTA VI entities are 128-bit handles, passed in two argument slots.
 struct Guid {

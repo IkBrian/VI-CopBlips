@@ -2,5 +2,6 @@
 *.exp
 *.lib
 *.dll
+*.asi
 *.log
 __pycache__/
