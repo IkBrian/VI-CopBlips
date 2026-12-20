@@ -2,49 +2,30 @@
 
 <img src="docs/modpage/banner.png" width="100%" alt="VI-CopBlips: red and blue cop dots on the GTA VI minimap">
 
-### Police back on your GTA VI minimap
+# VI-CopBlips
 
-GTA VI took the cop dots off the minimap. VI-CopBlips puts them back as red and blue flashing dots, like in GTA V.
+**Police back on the minimap in *Grand Theft Auto VI* on PC (game build `1.0.2.1`)**<br>
+*GTA VI took the cop dots off the minimap. VI-CopBlips puts them back as red and blue flashing dots, like in GTA V.*
 
 <a href="https://github.com/IkBrian/VI-CopBlips/releases/latest"><img src="https://img.shields.io/badge/Download-VI--CopBlips.dll-c9349b?style=for-the-badge&logo=github&logoColor=white" alt="Download VI-CopBlips.dll"></a>
 
-[![Release](https://img.shields.io/github/v/release/IkBrian/VI-CopBlips?style=flat-square&color=c9349b&label=release)](https://github.com/IkBrian/VI-CopBlips/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/IkBrian/VI-CopBlips/total?style=flat-square&color=8e2a8c)](https://github.com/IkBrian/VI-CopBlips/releases)
-[![License](https://img.shields.io/github/license/IkBrian/VI-CopBlips?style=flat-square&color=ff9b55)](LICENSE)
-![C++](https://img.shields.io/badge/C++-00599C?style=flat-square&logo=cplusplus&logoColor=white)
+[![Release](https://img.shields.io/github/v/release/IkBrian/VI-CopBlips?style=flat-square&color=c9349b&label=release&labelColor=1d0a33)](https://github.com/IkBrian/VI-CopBlips/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/IkBrian/VI-CopBlips/total?style=flat-square&color=8e2a8c&labelColor=1d0a33)](https://github.com/IkBrian/VI-CopBlips/releases)
+![Cost](https://img.shields.io/badge/cost-~0.02_ms-4fe0a6?style=flat-square&labelColor=1d0a33)
+![One DLL](https://img.shields.io/badge/install-one_DLL-ff9b55?style=flat-square&labelColor=1d0a33)
+![Runner compatible](https://img.shields.io/badge/runner-compatible-b56bff?style=flat-square&labelColor=1d0a33)
+[![License](https://img.shields.io/github/license/IkBrian/VI-CopBlips?style=flat-square&color=f36a78&labelColor=1d0a33)](LICENSE)
 
-**[Install](#install)** · **[What you get](#what-you-get)** · **[Works with](#works-with)** ·
-**[Settings](#settings)** · **[More mods](#more-gta-vi-mods)**
-
-<table>
-<tr>
-<td align="center" width="25%">🚨<br><b>Red and blue</b><br><sub>Flashing dots, like in GTA V</sub></td>
-<td align="center" width="25%">🚓<br><b>Police cars</b><br><sub>One bigger dot per car</sub></td>
-<td align="center" width="25%">⚡<br><b>Tiny cost</b><br><sub>About 0.02 ms per update</sub></td>
-<td align="center" width="25%">🧩<br><b>One DLL</b><br><sub>Drop it in, no other mods needed</sub></td>
-</tr>
-</table>
+**[Preview](#preview)** · **[Features](#features)** · **[Install](#install)** · **[Update](#update)** ·
+**[Settings](#settings)** · **[Troubleshooting](#troubleshooting)** · **[More mods](#more-gta-vi-mods)**
 
 </div>
 
-> [!IMPORTANT]
-> VI-CopBlips works with **one game build only**: the Xbox Series ("Scarlett") version **1.0.2.1**. On any other build
-> it doesn't start, and the game runs as normal. Use it with your own copy of the game, in **story mode only**.
->
-> It works with any runner that runs this build and can load a DLL into the game.
+---
 
-## Install
+## Preview
 
-> [!TIP]
-> Three steps, about a minute.
-
-1. **Download** `VI-CopBlips.dll` from the [latest release](https://github.com/IkBrian/VI-CopBlips/releases/latest).
-2. **Drop it** in your runner's `mods` folder, for example `VODKA\mods\VI-CopBlips.dll`.
-3. **Play.** Start the game as usual. The dots appear once you're in the world.
-
-To remove it, close the game and delete `VI-CopBlips.dll` from the `mods` folder.
-
-## What you get
+<div align="center">
 
 <table>
 <tr>
@@ -56,21 +37,60 @@ To remove it, close the game and delete `VI-CopBlips.dll` from the `mods` folder
 </tr>
 </table>
 
-<p align="center"><sub>Images are illustrations, not game screenshots.</sub></p>
+<sub>Images are illustrations, not game screenshots.</sub>
 
-- **Cop dots:** every police officer within 200 m gets a dot on the minimap and the map, which follows them around.
-- **Red and blue:** the dots switch between red and blue every half second.
+</div>
+
+---
+
+## Features
+
+- **Cop dots:** every police officer within 200 m gets a dot on the minimap and the big map, and it follows them around.
+- **Red and blue:** the dots flash between red and blue every half second, like in GTA V.
 - **Police cars:** cops in the same car share one bigger dot. When they get out, each gets their own small dot.
 - **Gone when it's over:** a dot disappears when its cop dies or moves out of range.
 - **Minimap only:** nothing is drawn over the cops themselves in the world.
+- **Tiny cost:** about 0.02 ms per update, ten updates a second.
+- **One DLL:** drop it in, no other mods needed. It never touches your save files.
 
-## Works with
+---
+
+## Compatibility
+
+| | |
+| :--- | :--- |
+| **Game** | GTA VI PC, build **1.0.2.1** only (on any other build it doesn't start and the game runs as normal) |
+| **Mode** | Story mode, with your own copy of the game |
+| **Runner** | Any runner that runs this build and loads DLLs from its `mods` folder |
+| **System** | Windows 10 or 11 |
+
+### Works with
 
 | Mod | Status |
 | --- | --- |
 | **[VI Trainer](https://github.com/IkBrian/VI-Trainer)** | ✅ Tested together, no problems |
 | **[VI&#8209;Presence](https://github.com/IkBrian/VI-Presence)** | ✅ Tested together, no problems |
 | **[VISE](https://github.com/letilav0/VISE)** | ❌ Not compatible. Both hook the same part of the game, so VI-CopBlips doesn't start when VISE is installed, and says so in its log |
+
+---
+
+## Install
+
+> [!TIP]
+> Three steps, about a minute.
+
+1. **Download** `VI-CopBlips.dll` from the [latest release](https://github.com/IkBrian/VI-CopBlips/releases/latest).
+2. **Drop it** in your runner's `mods` folder.
+3. **Play.** Start the game as usual. The dots appear once you're in the world.
+
+To remove it, close the game and delete `VI-CopBlips.dll` from the `mods` folder.
+
+## Update
+
+1. Close the game.
+2. Replace `VI-CopBlips.dll` in your `mods` folder with the new one.
+
+---
 
 ## Settings
 
@@ -82,6 +102,25 @@ The settings are at the top of `VI-CopBlips.cpp`. Change them and [build](#for-d
 | Colour switch speed | 500 ms |
 | Shared car dot size | 1.4× |
 | Most dots at once | 40 |
+
+---
+
+## Troubleshooting
+
+<details>
+<summary><b>Common problems</b></summary>
+
+<br>
+
+- **No dots at all:** check that your game is build 1.0.2.1 and that VISE isn't installed. VI-CopBlips doesn't start in
+  either case.
+- **No dots right after starting:** they appear once you're in the world, not in the menus or loading screens.
+- **Something else:** look in `mods\VI-CopBlips.log` and [open an issue](https://github.com/IkBrian/VI-CopBlips/issues)
+  with it.
+
+</details>
+
+---
 
 ## For developers
 
@@ -108,10 +147,10 @@ You need Visual Studio (or the Build Tools) with the **C++ desktop** workload.
 build.bat
 ```
 
-This creates `VI-CopBlips.dll`. To install it straight into VODKA, set `VODKA_DIR` first:
+This creates `VI-CopBlips.dll`. To also copy it into a runner's `mods` folder, set `VODKA_DIR` to the runner's folder first:
 
 ```bat
-set VODKA_DIR=C:\Games\VODKA
+set VODKA_DIR=C:\Games\YourRunner
 build.bat
 ```
 
@@ -136,7 +175,7 @@ build.bat
 <td align="center" width="33%" valign="top">
 <a href="https://github.com/IkBrian/VI-Presence"><img src="https://raw.githubusercontent.com/IkBrian/VI-Presence/main/docs/modpage/banner.png" alt="VI-Presence"></a><br>
 <b><a href="https://github.com/IkBrian/VI-Presence">VI-Presence</a></b><br>
-<sub>Discord Rich Presence: your mission, vehicle, wanted stars and character</sub><br><br>
+<sub>Discord Rich Presence: where you are, your mission, vehicle, weather and character</sub><br><br>
 <a href="https://github.com/IkBrian/VI-Presence/releases/latest"><img src="https://img.shields.io/badge/Download-c9349b?style=flat-square" alt="Download VI-Presence"></a>
 </td>
 <td align="center" width="33%" valign="top">
@@ -156,15 +195,15 @@ build.bat
   layout, and the map blip research for this game build.
 - **[ragetools/vi-natives](https://github.com/ragetools/vi-natives):** native names and argument layouts.
 - The game-calling runtime comes from **[VI Trainer](https://github.com/IkBrian/VI-Trainer)**.
-
-See [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
+- See [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt) for all licenses.
+- Made by **[IkBrian](https://github.com/IkBrian)**.
 
 ---
 
 <div align="center">
 
-<sub>Made by <a href="https://github.com/IkBrian">IkBrian</a> · Released under the <a href="LICENSE">MIT License</a>.</sub><br>
-<sub>VI-CopBlips is a fan-made mod and is not affiliated with Rockstar Games or Take-Two Interactive.</sub>
+<sub>Released under the <a href="LICENSE">MIT License</a>.</sub><br>
+<sub>VI-CopBlips is a fan project and isn't affiliated with Rockstar Games or Take-Two Interactive.</sub>
 
 <sub>PortWatch verification: portwatch-verify-m6642jpaqcep</sub>
 
