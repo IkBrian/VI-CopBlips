@@ -82,7 +82,7 @@
 1. **Download** from the [latest release](https://github.com/IkBrian/VI-CopBlips/releases/latest):
    - **Without VISE:** `VI-CopBlips.dll`
    - **With VISE:** `VI-CopBlips.asi`
-2. **Drop it in:**
+2. **With the game closed, drop it in:**
    - `VI-CopBlips.dll` goes in your runner's `mods` folder.
    - `VI-CopBlips.asi` goes in your runner's `plugins` folder.
 3. **Play.** Start the game as usual. The dots appear once you're in the world.
@@ -141,6 +141,9 @@ The settings are at the top of `VI-CopBlips.cpp`. Change them and [build](#for-d
 - Each person is checked once, when they appear, so the work per update stays tiny: about 0.02 ms in testing.
 - The dots are the game's own map blips, with the game's person-dot style and its red and blue colours.
 - It never touches your save files. A log is written to `mods\VI-CopBlips.log`.
+- **VISE version:** it doesn't hook the game itself. It runs on VISE's script tick and calls the game through VISE's
+  native dispatcher, so it works alongside your other VISE plugins. It first asks VISE which game build is running and
+  does nothing (with a warning in VISE's log) on anything other than 1.0.2.1.
 
 </details>
 
@@ -172,10 +175,11 @@ build.bat
 <br>
 
 The VISE version uses VISE's script tick and native calls instead of its own hook, with the same police detection and
-dots. It targets game build 1.0.2.1 and VISE ABI 1.7 or newer (tested with VISE 0.6.2, and builds with the 0.9.1 SDK).
+dots. It targets game build 1.0.2.1 (Xbox Series "Scarlett") and VISE ABI 1.7 or newer. Tested in game with
+VISE 0.6.2, and it also builds with the 0.9.1 SDK.
 
-Download the [VISE Developer SDK](https://github.com/letilav0/VISE/releases/latest), then set `VISE_SDK_INCLUDE` to the
-folder containing `vise.h`:
+Download the VISE Developer SDK ([0.6.2](https://github.com/letilav0/VISE/releases/tag/v0.6.2), the tested one, or the
+[latest](https://github.com/letilav0/VISE/releases/latest)), then set `VISE_SDK_INCLUDE` to the folder containing `vise.h`:
 
 ```bat
 set "VISE_SDK_INCLUDE=C:\path\to\vise-sdk\include"

@@ -243,7 +243,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) {
     if (const auto status = rt::attach(host); status != VISE_OK) return status;
 
     static constexpr char name[] = "VI-CopBlips";
-    static constexpr char version[] = "1.0.3-vise.1";
+    static constexpr char version[] = "1.1.0";
     static constexpr char author[] = "IkBrian";
     *info = {sizeof(*info), VISE_ABI_MAJOR, VISE_ABI_MINOR,
              {name, sizeof(name) - 1}, {version, sizeof(version) - 1}, {author, sizeof(author) - 1}};
