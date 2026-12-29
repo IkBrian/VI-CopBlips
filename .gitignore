@@ -5,3 +5,4 @@
 *.asi
 *.log
 __pycache__/
+*.exe

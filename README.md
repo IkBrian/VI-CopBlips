@@ -102,11 +102,24 @@ To remove it, close the game and delete `VI-CopBlips.dll` from `mods` (or `VI-Co
 
 ## Settings
 
-The settings are at the top of `VI-CopBlips.cpp`. Change them and [build](#for-developers) your own DLL.
+Optional. Put `VI-CopBlips.ini` beside the mod (`plugins` with VISE, `mods` without) to change these. A change counts
+within a second or so, without restarting the game. Without the file, nothing changes.
+
+| Setting | Values | Default |
+| --- | --- | --- |
+| `show` | `0` never, `1` only while you are wanted, `2` always | `2` |
+| `flash` | `1` red and blue in turn, `0` always blue | `1` |
+| `range` | 25 to 500 metres | `200` |
+
+**In the game's own Settings menu:** with [Native Settings](https://gitlab.com/rdtg/native-settings) by rdtg, players can
+change them from the game's Settings menu. With the game closed, paste the section from
+[`docs/native-settings.xml`](docs/native-settings.xml) into `NativeSettings.xml`, before the last `</tab>` of the "Mods" tab
+(the file says what to do if you don't have one), and keep `VI-CopBlips.ini` beside it.
+
+The other settings are at the top of `VI-CopBlips.cpp`. Change them and [build](#for-developers) your own version.
 
 | Setting | Default |
 | --- | --- |
-| Range | 200 m |
 | Colour switch speed | 500 ms |
 | Shared car dot size | 1.4× |
 | Most dots at once | 40 |
@@ -246,6 +259,7 @@ This creates `VI-CopBlips.asi` for the runner's `plugins` folder.
 - The game-calling runtime comes from **[VI Trainer](https://github.com/IkBrian/VI-Trainer)**.
 - The VISE version was contributed by **[OGShotz](https://github.com/OGShotz)**.
 - Smooth, every-frame dot movement was contributed by **[FluidExtractor](https://github.com/FluidExtractor)**.
+- In-game settings use **[Native Settings](https://gitlab.com/rdtg/native-settings)** by rdtg (optional, not included).
 - See [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt) for all licenses.
 - Made by **[IkBrian](https://github.com/IkBrian)**.
 
