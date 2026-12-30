@@ -1,0 +1,27 @@
+<!-- Rows for Native Settings by rdtg (https://gitlab.com/rdtg/native-settings), which adds them to the game's Settings menu.
+     With the game closed, copy the <section> into NativeSettings.xml, inside <tab type="custom" label="Mods">.
+     No such tab yet? Copy the <tab> around it too, just before </native-settings>.
+     VI-CopBlips.ini has to be in the same folder as NativeSettings.xml. -->
+<native-settings>
+  <tab type="custom" label="Mods">
+    <section label="VI-CopBlips">
+      <row label="Police dots" help="Shows police officers on the minimap and the map. Changes right away."
+           mode="restart" file="VI-CopBlips.ini" key="show" default="2">
+        <choice value="0" label="Never" />
+        <choice value="1" label="When wanted" />
+        <choice value="2" label="Always" />
+      </row>
+      <row label="Flashing dots" help="On: red and blue in turn. Off: always blue. Changes right away."
+           mode="restart" file="VI-CopBlips.ini" key="flash" kind="toggle" default="1">
+        <choice value="0" label="Off" />
+        <choice value="1" label="On" />
+      </row>
+      <row label="Police range" help="Officers farther away get no dot. Changes right away."
+           mode="restart" file="VI-CopBlips.ini" key="range" kind="slider" default="200">
+        <choice value="100" label="100 m" />
+        <choice value="150" label="150 m" />
+        <choice value="200" label="200 m" />
+      </row>
+    </section>
+  </tab>
+</native-settings>

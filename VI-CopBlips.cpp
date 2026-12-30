@@ -8,12 +8,13 @@
 #include <vector>
 
 #include "runtime.hpp"
+#include "settings.hpp"
 
 using rt::Guid;
 using rt::Vec3;
 
 // ---- settings ----
-static const float RangeMeters = 200.0f;  // only cops this close get a dot
+// When dots show, flashing and range are in VI-CopBlips.ini (see settings.hpp).
 static const int MaxBlips = 40;
 static const ULONGLONG StepMs = 100;      // how often cops are looked for; the dots move every frame
 static const ULONGLONG FlashMs = 500;     // red/blue switch interval
@@ -35,11 +36,14 @@ constexpr std::uint64_t GET_VEHICLE_PED_IS_IN = 0xE5D157829F6B52FE;    // (Guid,
 constexpr std::uint64_t SET_BLIP_SCALE = 0x84D05DA82C78BBE9;           // (blip, float) -> bool
 constexpr std::uint64_t BLIP_SET_TEXT_BY_HASH = 0xDDBB343E2839E45E;    // (blip, u32 text label)
 constexpr std::uint64_t DOES_TEXT_LABEL_EXIST = 0x8BA6C1B45C849525;    // (u32 text label) -> bool
+constexpr std::uint64_t GET_BLIP_COORDS = 0x684259FCDFE3CE68;          // (blip) -> Vec3, zero when there is no such blip
+constexpr std::uint64_t GET_PLAYER_WANTED_LEVEL = 0xF6740262543ACD06;  // (Guid) -> int
 #ifndef COPBLIPS_VISE
 constexpr std::uint64_t kNatives[] = {PLAYER_PED_ID, GET_ENTITY_COORDS, GET_PED_RELATIONSHIP_GROUP_HASH, IS_PED_A_COP, IS_PED_DEAD_OR_DYING,
                                       BLIP_ADD_FOR_COORDS, SET_BLIP_COORDS, REMOVE_BLIP,
                                       BLIP_ADD_MODIFIER, BLIP_REMOVE_MODIFIER, SET_BLIP_SCALE, BLIP_SET_TEXT_BY_HASH,
-                                      DOES_TEXT_LABEL_EXIST, GET_VEHICLE_PED_IS_IN};
+                                      DOES_TEXT_LABEL_EXIST, GET_VEHICLE_PED_IS_IN,
+                                      GET_BLIP_COORDS, GET_PLAYER_WANTED_LEVEL};
 #endif
 
 constexpr std::uintptr_t PED_POOL = 0x0ABB6918;       // pointer to {storage, u32 stride, u32 capacity, ..., +0x28 slot states, +0x30 mask}
@@ -79,15 +83,32 @@ struct Slot {
     Guid ped;
     std::uint64_t blip = 0;  // REMOVE_BLIP takes a pointer to this cell
     bool big = false;        // the blip is scaled up for a group
+    int misses = 0;          // steps in a row that couldn't move the blip
 };
 std::vector<Slot> g_slots;
 std::uintptr_t g_slot_states = 0;  // the pool's state words, as the last step found them
 bool g_red = true;
 int g_replaced = 0;  // dots that stopped moving and were made again, for the log
 
+// REMOVE_BLIP only removes a blip made by the game script that is running, and VISE ticks under more than one script.
+// It zeroes the cell when it worked. Blips it left on the map wait here and are tried again on later steps.
+std::vector<std::uint64_t> g_leaving;
+
+bool blip_alive(std::uint64_t blip) {
+    const Vec3 at = rt::call<Vec3>(GET_BLIP_COORDS, std::uint32_t(blip));
+    return at.x != 0 || at.y != 0 || at.z != 0;
+}
+bool try_remove(std::uint64_t blip) {
+    rt::call(REMOVE_BLIP, &blip);
+    return !std::uint32_t(blip);
+}
 void remove_blip(Slot& s) {
-    if (s.blip) rt::call(REMOVE_BLIP, &s.blip);
+    if (s.blip && !try_remove(s.blip) && blip_alive(s.blip)) g_leaving.push_back(s.blip);
     s.blip = 0;
+    s.misses = 0;
+}
+void retry_removals() {
+    std::erase_if(g_leaving, [](std::uint64_t blip) { return try_remove(blip) || !blip_alive(blip); });
 }
 void remove_all() {
     for (auto& s : g_slots) remove_blip(s);
@@ -95,6 +116,37 @@ void remove_all() {
 void set_colour(std::uint64_t blip, bool red) {
     rt::call<bool>(BLIP_REMOVE_MODIFIER, std::uint32_t(blip), red ? kBlue : kRed);
     rt::call<bool>(BLIP_ADD_MODIFIER, std::uint32_t(blip), red ? kRed : kBlue);
+}
+
+Settings g_settings;
+
+// Reads the .ini again when it changed. Called once a second.
+void load_settings() {
+    static FILETIME seen{};
+    static const std::wstring path = [] {
+        HMODULE self = nullptr;
+        wchar_t file[1024]{};
+        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           reinterpret_cast<LPCWSTR>(&load_settings), &self);
+        GetModuleFileNameW(self, file, 1023);
+        std::wstring p = file;
+        return p.substr(0, p.find_last_of(L"\\/") + 1) + L"VI-CopBlips.ini";
+    }();
+    WIN32_FILE_ATTRIBUTE_DATA info{};
+    if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &info)) return;
+    if (CompareFileTime(&info.ftLastWriteTime, &seen) == 0) return;
+    const HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                 nullptr, OPEN_EXISTING, 0, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return;  // being written; next second
+    char text[8192];
+    DWORD n = 0;
+    const bool ok = ReadFile(f, text, sizeof(text), &n, nullptr) != 0;
+    CloseHandle(f);
+    if (!ok || !n) return;
+    seen = info.ftLastWriteTime;
+    g_settings = parse_settings(std::string(text, n));
+    rt::log("Settings: show %d (0 never, 1 when wanted, 2 always), flash %d, range %.0f m.", g_settings.show,
+            int(g_settings.flash), g_settings.range);
 }
 
 struct GuidArgs {
@@ -107,8 +159,15 @@ void entity_to_guid_call(void* p) {
 }
 
 void step(ULONGLONG now) {
+    static ULONGLONG next_settings = 0;
+    if (now >= next_settings) {
+        next_settings = now + 1000;
+        load_settings();
+    }
+    if (!g_leaving.empty()) retry_removals();
     const Guid player = rt::call<Guid>(PLAYER_PED_ID, 0);
-    if (!player.ok()) return remove_all();
+    if (!player.ok() || g_settings.show == Settings::Never) return remove_all();
+    if (g_settings.show == Settings::WhenWanted && rt::call<int>(GET_PLAYER_WANTED_LEVEL, player) <= 0) return remove_all();
     const Vec3 me = rt::call<Vec3>(GET_ENTITY_COORDS, player, true);
     static bool label_checked = false;
     if (!label_checked) {
@@ -139,8 +198,12 @@ void step(ULONGLONG now) {
     }
 
     static ULONGLONG next_flash = 0;
-    const bool flash = now >= next_flash;
-    if (flash) {
+    bool flash = false;  // the dots change colour in this step
+    if (!g_settings.flash) {
+        flash = g_red;
+        g_red = false;
+    } else if (now >= next_flash) {
+        flash = true;
         next_flash = now + FlashMs;
         g_red = !g_red;
     }
@@ -173,7 +236,7 @@ void step(ULONGLONG now) {
         if (!s.cop) continue;
         const Vec3 at = rt::call<Vec3>(GET_ENTITY_COORDS, s.ped, true);
         const float dx = at.x - me.x, dy = at.y - me.y, dz = at.z - me.z;
-        if (dx * dx + dy * dy + dz * dz > RangeMeters * RangeMeters || rt::call<bool>(IS_PED_DEAD_OR_DYING, s.ped, true))
+        if (dx * dx + dy * dy + dz * dz > g_settings.range * g_settings.range || rt::call<bool>(IS_PED_DEAD_OR_DYING, s.ped, true))
             remove_blip(s);
         else
             cops.push_back({i, at, rt::call<Guid>(GET_VEHICLE_PED_IS_IN, s.ped, false)});
@@ -196,9 +259,14 @@ void step(ULONGLONG now) {
         const Vec3 at = cops[i].at;
         Slot& s = g_slots[cops[i].slot];
         // a dot that can't be moved any more is replaced; remove it first so it can't stay behind
-        if (s.blip && !rt::call<bool>(SET_BLIP_COORDS, std::uint32_t(s.blip), at)) {
-            remove_blip(s);
-            ++g_replaced;
+        // (a live one gets a second first: the script that made it may just not be the one running)
+        if (s.blip) {
+            if (rt::call<bool>(SET_BLIP_COORDS, std::uint32_t(s.blip), at)) {
+                s.misses = 0;
+            } else if (++s.misses >= 10 || !blip_alive(s.blip)) {
+                remove_blip(s);
+                ++g_replaced;
+            }
         }
         if (s.blip) {
             if (flash) set_colour(s.blip, g_red);
@@ -221,7 +289,8 @@ void step(ULONGLONG now) {
     static ULONGLONG next_report = 0;
     if (now >= next_report) {
         next_report = now + 60000;
-        rt::log("%zu cops nearby, %d dots, %d replaced in the last minute.", cops.size(), dots, g_replaced);
+        rt::log("%zu cops nearby, %d dots, %d replaced in the last minute, %zu waiting for removal.", cops.size(), dots, g_replaced,
+                g_leaving.size());
         g_replaced = 0;
     }
 }
@@ -267,7 +336,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) {
         rt::detach();
         return status;
     }
-    rt::log("Ready on the VISE script tick (200 m, 40 dots maximum).");
+    rt::log("Ready on the VISE script tick (40 dots maximum).");
     return VISE_OK;
 }
 
@@ -277,7 +346,9 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host) {
         g_tick_handle = {};
     }
     remove_all();
+    retry_removals();
     g_slots.clear();
+    g_leaving.clear();
     rt::detach();
 }
 #else
