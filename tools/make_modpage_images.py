@@ -99,7 +99,7 @@ def banner():
     c = gradient(1280, 720)
     text(c, (90, 175), 'VI-CopBlips', font(BOLD, 104))
     text(c, (96, 330), 'Police back on your GTA VI minimap', font(REG, 38))
-    for i, line in enumerate(['Red and blue flashing cop dots', 'One bigger dot per police car',
+    for i, line in enumerate(['Red when a cop sees you', 'One bigger dot per police car',
                               'One file, with or without VISE']):
         y = 410 + i * 58
         d = ImageDraw.Draw(c)
@@ -148,13 +148,12 @@ def gallery_vehicles():
 
 def gallery_flash():
     c = gradient(1280, 720)
-    caption(c, 'Red and blue, like GTA V', 'The dots switch colour every half second')
+    caption(c, 'See which cops see you', 'Wanted, but out of their sight? Then their dots flash red and blue')
     cops = [(0.4, -0.3, False), (-0.45, 0.2, False), (0.15, 0.5, True)]
     place_map(c, minimap(400, [(x, y, b, RED) for x, y, b in cops], seed=5), 170, 225)
     place_map(c, minimap(400, [(x, y, b, BLUE) for x, y, b in cops], seed=5), 710, 225)
-    d = ImageDraw.Draw(c)
-    d.polygon([(610, 410), (660, 425), (610, 440)], fill=(255, 255, 255))
-    d.line([(588, 425), (615, 425)], fill=(255, 255, 255), width=8)
+    text(c, (370, 648), 'They see you', font(BOLD, 28), anchor='ma')
+    text(c, (910, 648), "They don't", font(BOLD, 28), anchor='ma')
     c.convert('RGB').save(out + 'gallery-3-flash.png')
 
 

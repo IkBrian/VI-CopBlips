@@ -41,6 +41,7 @@ std::size_t collect_handlers(const Image& img);  // returns how many were found
 bool has_native(std::uint64_t hash);
 std::uintptr_t find_update_function(const Image& img, std::string& error);
 
+bool vise_present();             // VISE runs in this process; it needs the hook point for itself
 bool start(std::string& error);  // live game: image + handlers + hook
 void stop();                     // unhook; after this no more ticks run
 // called with the game's script thread, before each game script runs; keep it cheap

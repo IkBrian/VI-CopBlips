@@ -6,7 +6,9 @@ struct FakeBlip { int owner; Vec3 at; bool red, blue; };
 static std::map<std::uint32_t, FakeBlip> blips;
 static std::uint32_t next_id = 100;
 static int script = 1, wanted = 0, fails = 0;
-static bool set_needs_owner = false, dead[4]{};
+static int evasion = 1, wall = 0;  // the game's own "a cop sees you"; something solid in the way
+static Vec3 ahead{-1, 0, 0};       // the way every cop faces: towards the player
+static bool colour_needs_owner = false, set_needs_owner = false, dead[4]{};
 static Vec3 pos[4] = {{0, 0, 10}, {50, 0, 10}, {120, 0, 10}, {180, 0, 10}};  // slot 0 is the player
 static std::uint32_t states[4] = {0x10001, 0x10001, 0x10001, 0x10001};
 namespace rt {
@@ -38,11 +40,15 @@ bool invoke_raw(std::uint64_t h, Call& c) {
     else if (h == IS_PED_A_COP) c.retv[0] = 1;
     else if (h == IS_PED_DEAD_OR_DYING) c.retv[0] = dead[ped];
     else if (h == GET_PLAYER_WANTED_LEVEL) put(wanted);
+    else if (h == GET_EVASION_STATE_FOR_PED) put(evasion);
+    else if (h == GET_ENTITY_FORWARD_VECTOR) put(ahead);
+    else if (h == START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE) c.retv[0] = 1;
+    else if (h == GET_SHAPE_TEST_RESULT) { *reinterpret_cast<int*>(c.argv[1]) = wall; c.retv[0] = 2; }
     else if (h == BLIP_ADD_FOR_COORDS) { Vec3 v; std::memcpy(&v, &c.argv[1], 16); blips[next_id] = {script, v, false, false}; c.retv[0] = next_id++; }
     else if (h == SET_BLIP_COORDS) { auto it = blips.find(id); if (it != blips.end() && (!set_needs_owner || it->second.owner == script)) { std::memcpy(&it->second.at, &c.argv[1], 16); c.retv[0] = 1; } }
     else if (h == GET_BLIP_COORDS) { if (blips.count(id)) put(blips[id].at); }
     else if (h == REMOVE_BLIP) { auto* cell = reinterpret_cast<std::uint32_t*>(c.argv[0]); auto it = blips.find(*cell); if (it != blips.end() && it->second.owner == script) { blips.erase(it); *cell = 0; } }
-    else if (h == BLIP_ADD_MODIFIER || h == BLIP_REMOVE_MODIFIER) { auto& b = blips.at(id); (std::uint32_t(c.argv[1]) == kRed ? b.red : b.blue) = h == BLIP_ADD_MODIFIER; }
+    else if (h == BLIP_ADD_MODIFIER || h == BLIP_REMOVE_MODIFIER) { auto& b = blips.at(id); if (colour_needs_owner && b.owner != script) return true; (std::uint32_t(c.argv[1]) == kRed ? b.red : b.blue) = h == BLIP_ADD_MODIFIER; c.retv[0] = 1; }
     return true;
 }
 }  // namespace rt
@@ -55,9 +61,9 @@ static ULONGLONG t = 1000;
 static void run(int steps, bool alternate = false) { while (steps--) { if (alternate) script = 3 - script; step(t += 100); follow(); } }
 int main() {
     check(parse_settings("") == Settings{}, "no file: as the original mod");
-    check(parse_settings("\xEF\xBB\xBFshow = 1\r\n;flash = 1\r\nflash=0\r\nrange = 150\r\n") == Settings{1, false, 150}, "reads values, BOM, CRLF, comments");
+    check(parse_settings("\xEF\xBB\xBFshow = 1\r\n;flash = 1\r\nflash=0\r\nrange = 150\r\n") == Settings{1, false, true, 150}, "reads values, BOM, CRLF, comments");
     check(parse_settings("show = 7\nflash = x\nrange = 9999\n") == Settings{}, "bad values keep the defaults");
-    write_ini("show = 1\nflash = 0\nrange = 150\n");
+    evasion = 0; write_ini("show = 1\nflash = 0\nrange = 150\n");
     run(3); check(blips.empty(), "not wanted: no dots");
     wanted = 2; run(20); check(blips.size() == 2, "wanted: dots within 150 m only");
     bool blue = true; for (int i = 0; i < 20; ++i) { run(1); for (auto& [k, b] : blips) blue &= b.blue && !b.red; }
@@ -66,12 +72,22 @@ int main() {
     script = 2; wanted = 0; run(1); check(blips.size() == 2 && g_leaving.size() == 2, "removal under another script fails, is remembered");
     script = 1; run(1); check(blips.empty() && g_leaving.empty(), "and is done when the first script runs again");
     wanted = 1; run(1); script = 2; wanted = 0; run(1); blips.clear(); run(1); check(g_leaving.empty(), "blips the game removed are forgotten");
-    write_ini("show = 2\nflash = 1\nrange = 200\n"); run(12); check(blips.size() == 3, "always, 200 m: changed while running");
+    // who sees you: the cop at 50 m does, the others are too far
+    const auto colours = [](int steps) { std::string seen; for (auto& [k, b] : blips) seen += '.'; while (steps--) { run(1); int i = 0; for (auto& [k, b] : blips) { char& s = seen[i++]; const char now = b.red ? 'R' : 'B'; s = s == '.' || s == now ? now : 'F'; } } return seen; };
+    pos[1].x = 50; script = 1; evasion = 1; wanted = 2; write_ini("show = 2\nflash = 1\nrange = 200\n"); run(12);
+    check(colours(12) == "RFF", "wanted: red when seen, the others flash");
+    evasion = 0; check((run(1), colours(12)) == "FFF", "the game says nobody sees you: no steady red"); evasion = 1;
+    wanted = 0; run(6); check(colours(12) == "RBB", "not wanted: red when seen, the others blue");
+    wall = 1; run(14); check(colours(12) == "BBB", "a wall in between: not seen"); wall = 0;
+    ahead.x = 1; run(14); check(colours(12) == "BBB", "looking away: not seen"); ahead.x = -1; run(14);
+    colour_needs_owner = true; script = 2; ahead.x = 1; run(14); script = 1; run(1); check(colours(3) == "BBB", "a refused colour is set later"); colour_needs_owner = false; ahead.x = -1;
+    wanted = 2; write_ini("show = 2\nflash = 0\nrange = 200\n"); run(14); check(colours(12) == "RBB", "flash off: only red when seen");
+    wanted = 0; blips.clear(); run(1); write_ini("show = 2\nflash = 1\nsight = 0\nrange = 200\n"); run(12); check(blips.size() == 3, "always, 200 m: changed while running");
     bool red = false; blue = false; for (int i = 0; i < 12; ++i) { run(1); for (auto& [k, b] : blips) { red |= b.red; blue |= b.blue; check(b.red != b.blue, "one colour at a time"); } }
     check(red && blue, "flashing: both colours");
     set_needs_owner = true; std::size_t most = 0; for (int i = 0; i < 100; ++i) { run(1, true); most = std::max(most, blips.size()); }
     check(most == 3, "alternating scripts: never a double dot"); set_needs_owner = false;
-    dead[1] = true; run(2, true); check(blips.size() == 2, "a dead cop loses its dot");
+    dead[1] = true; run(3, true); check(blips.size() == 2, "a dead cop loses its dot");
     states[2] = 0x20000; run(3, true); check(blips.size() == 1, "a cop that left loses its dot");
     write_ini("show = 0\nflash = 1\nrange = 200\n"); run(14, true); check(blips.empty() && g_leaving.empty(), "never: nothing left on the map");
     std::remove("VI-CopBlips.ini");

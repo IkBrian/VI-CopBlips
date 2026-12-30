@@ -15,7 +15,7 @@ using rt::Guid;
 using rt::Vec3;
 
 // ---- settings ----
-// When dots show, flashing and range are in VI-CopBlips.ini (see settings.hpp).
+// When dots show, their colours and range are in VI-CopBlips.ini (see settings.hpp).
 static const int MaxBlips = 40;
 static const ULONGLONG StepMs = 100;      // how often cops are looked for; the dots move every frame
 static const ULONGLONG FlashMs = 500;     // red/blue switch interval of cops who are after you but don't see you
@@ -138,9 +138,9 @@ void retry_removals() {
 void remove_all() {
     for (auto& s : g_slots) remove_blip(s);
 }
-void set_colour(std::uint64_t blip, bool red) {
+bool set_colour(std::uint64_t blip, bool red) {
     rt::call<bool>(BLIP_REMOVE_MODIFIER, std::uint32_t(blip), red ? kBlue : kRed);
-    rt::call<bool>(BLIP_ADD_MODIFIER, std::uint32_t(blip), red ? kRed : kBlue);
+    return rt::call<bool>(BLIP_ADD_MODIFIER, std::uint32_t(blip), red ? kRed : kBlue);
 }
 
 Settings g_settings;
@@ -170,8 +170,8 @@ void load_settings() {
     if (!ok || !n) return;
     seen = info.ftLastWriteTime;
     g_settings = parse_settings(std::string(text, n));
-    rt::log("Settings: show %d (0 never, 1 when wanted, 2 always), flash %d, range %.0f m.", g_settings.show,
-            int(g_settings.flash), g_settings.range);
+    rt::log("Settings: show %d (0 never, 1 when wanted, 2 always), flash %d, sight %d, range %.0f m.", g_settings.show,
+            int(g_settings.flash), int(g_settings.sight), g_settings.range);
 }
 
 // Whether nothing solid is between two points. Neither of the two vehicles ("none" on foot) blocks the view.
@@ -286,7 +286,8 @@ void step(ULONGLONG now) {
         g_slots.assign(capacity, Slot{});
     }
 
-    const bool hidden = stars > 0 && out_of_sight(player);
+    const bool sight = g_settings.sight && !g_sight_off;
+    const bool hidden = sight && stars > 0 && out_of_sight(player);
     const Guid my_vehicle = rt::call<Guid>(GET_VEHICLE_PED_IS_IN, player, false);
     int stance = 0;
     if (!my_vehicle.ok()) rt::try_call(GET_PED_MODE, stance, player);
@@ -334,15 +335,17 @@ void step(ULONGLONG now) {
             continue;
         }
         const Guid vehicle = rt::call<Guid>(GET_VEHICLE_PED_IS_IN, s.ped, false);
-        if (!g_sight_off && now >= s.next_sight) {
+        if (sight && now >= s.next_sight) {
             s.next_sight = now + SightMs;
             if (sees_player(s.ped, vehicle, at, my_vehicle, me, my_eyes)) s.seen_until = now + SeenHoldMs;
         }
-        cops.push_back({i, at, vehicle, now < s.seen_until && !hidden});
+        cops.push_back({i, at, vehicle, sight && now < s.seen_until && !hidden});
     }
 
     // Cops in the same vehicle share one bigger dot, carried by the first of them; cops on foot get their own.
     // Red: sees you. Flashing red and blue: you're wanted, but this one doesn't see you. Blue: neither.
+    // With sight = 0 the colour says nothing, and the dots flash all the time.
+    const bool flashing = g_settings.flash && (stars > 0 || !g_settings.sight);
     int dots = 0, seeing = 0;
     for (std::size_t i = 0; i < cops.size(); ++i) {
         if (cops[i].group >= 0) {  // shares another cop's dot
@@ -369,19 +372,19 @@ void step(ULONGLONG now) {
                 ++g_replaced;
             }
         }
-        const bool red = cops[i].sees || (g_settings.flash && stars > 0 && g_red);
+        const bool red = cops[i].sees || (flashing && g_red);
         if (s.blip) {
-            if (s.red != red) set_colour(s.blip, red);
+            // a refused change is tried again next step (another game script may be running)
+            if (s.red != red && set_colour(s.blip, red)) s.red = red;
         } else if (dots < MaxBlips) {
             s.blip = rt::call<std::uint64_t>(BLIP_ADD_FOR_COORDS, kDotStyle, at) & 0xFFFFFFFF;
             s.big = false;
             if (s.blip) {
-                set_colour(s.blip, red);
+                s.red = set_colour(s.blip, red) ? red : !red;
                 if (g_label) rt::call(BLIP_SET_TEXT_BY_HASH, std::uint32_t(s.blip), g_label);
             }
         }
         if (!s.blip) continue;
-        s.red = red;
         ++dots;
         seeing += cops[i].sees;
         if (s.big != (members > 1)) {
@@ -432,7 +435,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) {
     if (const auto status = rt::attach(host); status != VISE_OK) return status;
 
     static constexpr char name[] = "VI-CopBlips";
-    static constexpr char version[] = "1.1.0";
+    static constexpr char version[] = "1.3.0";
     static constexpr char author[] = "IkBrian";
     *info = {sizeof(*info), VISE_ABI_MAJOR, VISE_ABI_MINOR,
              {name, sizeof(name) - 1}, {version, sizeof(version) - 1}, {author, sizeof(author) - 1}};
@@ -511,6 +514,10 @@ DWORD WINAPI start_thread(void*) {
                 if (!rt::has_native(hash)) rt::log("Missing native 0x%016llX.", static_cast<unsigned long long>(hash));
             rt::log("Ready.");
             rt::set_tick(tick);
+            return 0;
+        }
+        if (rt::vise_present()) {
+            rt::log("Not started: %s", error.c_str());
             return 0;
         }
         Sleep(2000);

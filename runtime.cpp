@@ -292,6 +292,10 @@ std::size_t collect_handlers(const Image& img) {
 
 bool has_native(std::uint64_t hash) { return g_handlers.count(hash) != 0; }
 
+// VISE hooks the same function. If we got there first, VISE couldn't, and it then ran its plugins outside the game's
+// scripts, which left a black screen after loading (#6). Its proxy loads vise_core.dll when the game process starts.
+bool vise_present() { return GetModuleHandleW(L"vise_core.dll") != nullptr; }
+
 std::uintptr_t find_update_function(const Image& img, std::string& error) {
     const auto at = img.base + kInterpRva;
     if (!readable(at, kPatchSize) || std::memcmp(reinterpret_cast<const void*>(at), kInterpPrologue, kPatchSize) != 0) {
@@ -338,6 +342,10 @@ bool read_memory(std::uintptr_t address, void* out, std::size_t size) {
 void set_tick(void (*fn)(void*)) { g_tick.store(fn); }
 
 bool start(std::string& error) {
+    if (vise_present()) {
+        error = "VISE is running. Use VI-CopBlips.asi in the plugins folder instead, and delete this DLL from mods.";
+        return false;
+    }
     if (!find_live_image(g_image)) {
         error = "GTA VI (Scarlett 1.0.2.1) isn't loaded in this process yet.";
         return false;

@@ -11,8 +11,13 @@
         <choice value="1" label="When wanted" />
         <choice value="2" label="Always" />
       </row>
-      <row label="Flashing dots" help="On: red and blue in turn. Off: always blue. Changes right away."
+      <row label="Flashing dots" help="On: cops who are after you but don't see you flash red and blue. Off: they stay blue. Changes right away."
            mode="restart" file="VI-CopBlips.ini" key="flash" kind="toggle" default="1">
+        <choice value="0" label="Off" />
+        <choice value="1" label="On" />
+      </row>
+      <row label="Show who sees you" help="On: a dot turns red when that cop sees you. Off: the colour says nothing. Changes right away."
+           mode="restart" file="VI-CopBlips.ini" key="sight" kind="toggle" default="1">
         <choice value="0" label="Off" />
         <choice value="1" label="On" />
       </row>

@@ -29,7 +29,7 @@
 <table>
 <tr>
 <td width="50%"><img src="docs/modpage/gallery-1-minimap.png" alt="Every officer within 200 m gets a dot that follows them"></td>
-<td width="50%"><img src="docs/modpage/gallery-3-flash.png" alt="When you're wanted, cops who don't see you flash red and blue"></td>
+<td width="50%"><img src="docs/modpage/gallery-3-flash.png" alt="A cop's dot is red when they see you and blue when they don't; it flashes when you're wanted and out of their sight"></td>
 </tr>
 <tr>
 <td colspan="2" align="center"><img src="docs/modpage/gallery-2-vehicles.png" width="640" alt="Cops in one car share a bigger dot; on foot each has their own"></td>
@@ -107,12 +107,13 @@ To remove it, close the game and delete `VI-CopBlips.dll` from `mods` (or `VI-Co
 ## Settings
 
 Optional. Put `VI-CopBlips.ini` beside the mod (`plugins` with VISE, `mods` without) to change these. A change counts
-within a second or so, without restarting the game. Without the file, nothing changes.
+within a second or so, without restarting the game. Without the file, the defaults are used.
 
 | Setting | Values | Default |
 | --- | --- | --- |
 | `show` | `0` never, `1` only while you are wanted, `2` always | `2` |
-| `flash` | `1` red and blue in turn, `0` always blue | `1` |
+| `flash` | `1` cops who are after you but don't see you flash red and blue, `0` they stay blue | `1` |
+| `sight` | `1` a dot turns red when that cop sees you, `0` the colour says nothing and all dots flash (as before 1.3.0) | `1` |
 | `range` | 25 to 500 metres | `200` |
 
 **In the game's own Settings menu:** with [Native Settings](https://gitlab.com/rdtg/native-settings) by rdtg, players can
@@ -141,7 +142,9 @@ The other settings are at the top of `VI-CopBlips.cpp`. Change them and [build](
 <br>
 
 - **No dots at all:** check that your game is build 1.0.2.1. If you use VISE, you need `VI-CopBlips.asi` in `plugins`
-  instead of the DLL: the DLL doesn't start when VISE is installed.
+  instead of the DLL: the DLL doesn't start when VISE is running.
+- **Black screen after the loading screen:** you probably have VISE and `VI-CopBlips.dll` from before 1.3.0. Delete the DLL
+  from `mods` and use `VI-CopBlips.asi` in `plugins`.
 - **No dots right after starting:** they appear once you're in the world, not in the menus or loading screens.
 - **Something else:** look in `mods\VI-CopBlips.log` (the VISE version writes to VISE's log) and [open an issue](https://github.com/IkBrian/VI-CopBlips/issues)
   with it.
@@ -269,6 +272,9 @@ This creates `VI-CopBlips.asi` for the runner's `plugins` folder.
 - The game-calling runtime comes from **[VI Trainer](https://github.com/IkBrian/VI-Trainer)**.
 - The VISE version was contributed by **[OGShotz](https://github.com/OGShotz)**.
 - Smooth, every-frame dot movement was contributed by **[FluidExtractor](https://github.com/FluidExtractor)**.
+- The settings file, and dots that no longer stay behind on the map with VISE, were contributed by
+  **[JGtm](https://github.com/JGtm)**.
+- Colours that show which cops see you were contributed by **[FluidExtractor](https://github.com/FluidExtractor)**.
 - In-game settings use **[Native Settings](https://gitlab.com/rdtg/native-settings)** by rdtg (optional, not included).
 - How the mod tells whether a cop sees you follows the Police sight option of
   **[VINCØ](https://github.com/BattleOnTheRock/VINCO)** by BattleOnTheRock: the viewing angle, the 3 m rule and the
