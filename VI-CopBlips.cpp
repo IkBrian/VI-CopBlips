@@ -1,9 +1,10 @@
-// VI-CopBlips: GTA VI mod that marks police on the GTA VI minimap, like GTA V did.
+// VI-CopBlips: GTA VI mod that marks police on the GTA VI minimap, like GTA V did, and shows which of them see you.
 // Drop VI-CopBlips.dll into the "mods" folder beside vodka.exe. Edit settings below, then run build.bat.
 // Natives and memory layout (GTA VI 1.0.2.1) come from VISE research (MIT, github.com/letilav0/VISE) and
 // ragetools/vi-natives. The standalone runtime comes from VI Trainer.
 #include <Windows.h>
 
+#include <cmath>
 #include <cstdint>
 #include <vector>
 
@@ -17,8 +18,13 @@ using rt::Vec3;
 // When dots show, flashing and range are in VI-CopBlips.ini (see settings.hpp).
 static const int MaxBlips = 40;
 static const ULONGLONG StepMs = 100;      // how often cops are looked for; the dots move every frame
-static const ULONGLONG FlashMs = 500;     // red/blue switch interval
+static const ULONGLONG FlashMs = 500;     // red/blue switch interval of cops who are after you but don't see you
 static const float BigDotScale = 1.4f;    // size of the shared dot for cops in one vehicle
+static const float SightMeters = 60.0f;   // a cop further away than this doesn't count as seeing you
+static const float SightDegrees = 75.0f;  // how far to either side of straight ahead a cop sees
+static const float NoticeMeters = 3.0f;   // this close, a cop sees you whichever way they face
+static const ULONGLONG SightMs = 400;     // how often each cop's sight is checked
+static const ULONGLONG SeenHoldMs = 800;  // a dot stays red this long after the last check that saw you
 // ------------------
 
 namespace {
@@ -37,13 +43,25 @@ constexpr std::uint64_t SET_BLIP_SCALE = 0x84D05DA82C78BBE9;           // (blip,
 constexpr std::uint64_t BLIP_SET_TEXT_BY_HASH = 0xDDBB343E2839E45E;    // (blip, u32 text label)
 constexpr std::uint64_t DOES_TEXT_LABEL_EXIST = 0x8BA6C1B45C849525;    // (u32 text label) -> bool
 constexpr std::uint64_t GET_BLIP_COORDS = 0x684259FCDFE3CE68;          // (blip) -> Vec3, zero when there is no such blip
-constexpr std::uint64_t GET_PLAYER_WANTED_LEVEL = 0xF6740262543ACD06;  // (Guid) -> int
+constexpr std::uint64_t GET_ENTITY_FORWARD_VECTOR = 0xA44F6468DBED263F;  // (Guid) -> Vec3
+// (Vec3 from, Vec3 to, int what blocks it, Guid entity to skip, int options) -> int test, 0 for none
+constexpr std::uint64_t START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE = 0x5CE1AA79C886F927;
+// (int test, int* hit, Vec3* at, Vec3* normal, Guid* entity, false) -> int, 2 when done
+constexpr std::uint64_t GET_SHAPE_TEST_RESULT = 0xAEF704E212175383;
+constexpr std::uint64_t IS_ENTITY_ATTACHED = 0x40A63F48119529C5;       // (Guid) -> bool
+constexpr std::uint64_t GET_PED_MODE = 0xC70D608404473FE8;             // (Guid) -> int: 0 standing, 1 crouching, 2 prone
+constexpr std::uint64_t GET_PLAYER_WANTED_LEVEL = 0xF6740262543ACD06;  // (Guid ped) -> int, 0 to 6
+constexpr std::uint64_t GET_WANTED_INCIDENT_FOR_PED = 0xC6083B9EAAA46238;  // (Guid, int 0, false) -> int, -1 for none
+constexpr std::uint64_t GET_EVASION_STATE_FOR_PED = 0x336FF3B161B9577A;  // (Guid, int 0, false) -> int, 0 when no cop sees the ped
 #ifndef COPBLIPS_VISE
 constexpr std::uint64_t kNatives[] = {PLAYER_PED_ID, GET_ENTITY_COORDS, GET_PED_RELATIONSHIP_GROUP_HASH, IS_PED_A_COP, IS_PED_DEAD_OR_DYING,
                                       BLIP_ADD_FOR_COORDS, SET_BLIP_COORDS, REMOVE_BLIP,
                                       BLIP_ADD_MODIFIER, BLIP_REMOVE_MODIFIER, SET_BLIP_SCALE, BLIP_SET_TEXT_BY_HASH,
                                       DOES_TEXT_LABEL_EXIST, GET_VEHICLE_PED_IS_IN,
-                                      GET_BLIP_COORDS, GET_PLAYER_WANTED_LEVEL};
+                                      GET_BLIP_COORDS,
+                                      GET_ENTITY_FORWARD_VECTOR, GET_PED_MODE,
+                                      START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE, GET_SHAPE_TEST_RESULT, IS_ENTITY_ATTACHED,
+                                      GET_PLAYER_WANTED_LEVEL, GET_WANTED_INCIDENT_FOR_PED, GET_EVASION_STATE_FOR_PED};
 #endif
 
 constexpr std::uintptr_t PED_POOL = 0x0ABB6918;       // pointer to {storage, u32 stride, u32 capacity, ..., +0x28 slot states, +0x30 mask}
@@ -84,11 +102,18 @@ struct Slot {
     std::uint64_t blip = 0;  // REMOVE_BLIP takes a pointer to this cell
     bool big = false;        // the blip is scaled up for a group
     int misses = 0;          // steps in a row that couldn't move the blip
+    bool red = false;        // the blip's colour now
+    ULONGLONG next_sight = 0;  // when to check again whether this cop sees the player
+    ULONGLONG seen_until = 0;  // the cop counts as seeing the player until then
 };
 std::vector<Slot> g_slots;
 std::uintptr_t g_slot_states = 0;  // the pool's state words, as the last step found them
 bool g_red = true;
 int g_replaced = 0;  // dots that stopped moving and were made again, for the log
+int g_rays = 0, g_car_rays = 0;  // sight checks made, and those of cops in vehicles, for the log
+bool g_sight_off = false;        // a sight check failed inside the game; no more are made until the next start
+// A person's position is about a metre above the ground, also while they crouch or lie. From there to their eyes:
+constexpr float kEyes = 0.6f, kEyesCrouching = 0.0f, kEyesProne = -0.65f;
 
 // REMOVE_BLIP only removes a blip made by the game script that is running, and VISE ticks under more than one script.
 // It zeroes the cell when it worked. Blips it left on the map wait here and are tried again on later steps.
@@ -149,6 +174,64 @@ void load_settings() {
             int(g_settings.flash), g_settings.range);
 }
 
+// Whether nothing solid is between two points. Neither of the two vehicles ("none" on foot) blocks the view.
+// This is a plain ray between points on purpose. HAS_ENTITY_CLEAR_LOS_TO_ENTITY takes the cop's eyes from their
+// body data, which isn't always there (it happened when a police car came by), and then crashes while it holds a
+// lock other natives need too. VISE catches the crash, but nothing releases the lock, which is most likely what
+// froze the game.
+bool clear_line(Vec3 from, const Vec3& to, Guid cop_vehicle, Guid my_vehicle) {
+    constexpr int kSolid = 1 | 2 | 16;  // the map, vehicles and objects; people don't block the view
+    constexpr int kSeeThrough = 2;      // nor do glass and wire fences
+    for (int i = 0; i < 4; ++i) {
+        struct {
+            alignas(16) int hit[4];
+            Vec3 at, normal;
+            alignas(16) Guid entity;
+        } r{};
+        int test = 0, state = 0, held = 0;
+        if (!rt::try_call(START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE, test, from, to, kSolid, cop_vehicle, kSeeThrough) ||
+            (test && !rt::try_call(GET_SHAPE_TEST_RESULT, state, test, &r.hit[0], &r.at, &r.normal, &r.entity, false)) ||
+            (r.entity.ok() && !rt::try_call(IS_ENTITY_ATTACHED, held, r.entity))) {
+            g_sight_off = true;
+            rt::log("A sight check failed inside the game, so none are made until the next start. Dots no longer turn red.");
+            return false;
+        }
+        if (state != 2) return false;
+        if (!r.hit[0] || (my_vehicle.ok() && r.entity == my_vehicle)) return true;
+        if (!(held & 0xFF)) return false;
+        // a gun or bag someone carries doesn't block the view: look on from just past it
+        const float dx = to.x - r.at.x, dy = to.y - r.at.y, dz = to.z - r.at.z;
+        const float left = std::sqrt(dx * dx + dy * dy + dz * dz);
+        if (left < 0.5f) return true;
+        from = {r.at.x + dx * 0.3f / left, r.at.y + dy * 0.3f / left, r.at.z + dz * 0.3f / left};
+    }
+    return false;
+}
+
+// Within reach and facing the player, with nothing solid between their eyes. The game's own CAN_PED_SEE_PED_CACHED
+// isn't used: it also says yes through walls once a ped has noticed you.
+bool sees_player(Guid cop, Guid cop_vehicle, const Vec3& at, Guid my_vehicle, const Vec3& me, const Vec3& my_eyes) {
+    static const float min_cos = std::cos(SightDegrees * 3.14159265f / 180.0f);
+    const float dx = me.x - at.x, dy = me.y - at.y, dz = me.z - at.z;
+    const float distance2 = dx * dx + dy * dy + dz * dz;
+    if (distance2 > SightMeters * SightMeters) return false;
+    if (distance2 > NoticeMeters * NoticeMeters) {
+        const Vec3 ahead = rt::call<Vec3>(GET_ENTITY_FORWARD_VECTOR, cop);
+        if (dx * ahead.x + dy * ahead.y < min_cos * std::sqrt(dx * dx + dy * dy)) return false;
+    }
+    ++g_rays;
+    g_car_rays += cop_vehicle.ok();
+    return clear_line({at.x, at.y, at.z + kEyes}, my_eyes, cop_vehicle, my_vehicle);
+}
+
+// While you're wanted the game keeps its own answer to "does any cop see the player". True only when it
+// clearly says no; when it can't be asked, the cops' own checks decide.
+bool out_of_sight(Guid player) {
+    int incident = -1, state = -1;
+    return rt::try_call(GET_WANTED_INCIDENT_FOR_PED, incident, player, 0, false) && incident >= 0 &&
+           rt::try_call(GET_EVASION_STATE_FOR_PED, state, player, 0, false) && state == 0;
+}
+
 struct GuidArgs {
     std::uintptr_t entity;
     Guid out;
@@ -167,7 +250,13 @@ void step(ULONGLONG now) {
     if (!g_leaving.empty()) retry_removals();
     const Guid player = rt::call<Guid>(PLAYER_PED_ID, 0);
     if (!player.ok() || g_settings.show == Settings::Never) return remove_all();
-    if (g_settings.show == Settings::WhenWanted && rt::call<int>(GET_PLAYER_WANTED_LEVEL, player) <= 0) return remove_all();
+    int stars = 0;
+    if (!rt::try_call(GET_PLAYER_WANTED_LEVEL, stars, player)) {
+        static bool told = false;
+        if (!told) rt::log("The wanted level can't be read; cops who don't see you always stay blue.");
+        told = true;
+    }
+    if (g_settings.show == Settings::WhenWanted && stars <= 0) return remove_all();
     const Vec3 me = rt::call<Vec3>(GET_ENTITY_COORDS, player, true);
     static bool label_checked = false;
     if (!label_checked) {
@@ -197,13 +286,15 @@ void step(ULONGLONG now) {
         g_slots.assign(capacity, Slot{});
     }
 
+    const bool hidden = stars > 0 && out_of_sight(player);
+    const Guid my_vehicle = rt::call<Guid>(GET_VEHICLE_PED_IS_IN, player, false);
+    int stance = 0;
+    if (!my_vehicle.ok()) rt::try_call(GET_PED_MODE, stance, player);
+    stance &= 0xFFFF;
+    const Vec3 my_eyes{me.x, me.y, me.z + (stance == 2 ? kEyesProne : stance == 1 ? kEyesCrouching : kEyes)};
+
     static ULONGLONG next_flash = 0;
-    bool flash = false;  // the dots change colour in this step
-    if (!g_settings.flash) {
-        flash = g_red;
-        g_red = false;
-    } else if (now >= next_flash) {
-        flash = true;
+    if (now >= next_flash) {
         next_flash = now + FlashMs;
         g_red = !g_red;
     }
@@ -212,6 +303,7 @@ void step(ULONGLONG now) {
         std::uint32_t slot;
         Vec3 at;
         Guid vehicle;    // none on foot
+        bool sees;       // this cop, or one sharing the dot, sees the player
         int group = -1;  // index of the cop whose dot this one shares
     };
     static std::vector<Cop> cops;
@@ -222,6 +314,7 @@ void step(ULONGLONG now) {
         if (state != s.state) {  // a different ped (or none) is in this slot now
             remove_blip(s);
             s = Slot{state};
+            s.next_sight = now + i % 4 * StepMs;  // spreads the sight checks over the steps
             if ((state & mask) == mask) {
                 GuidArgs a{storage + std::uintptr_t(i) * stride, {}};
                 if (rt::guarded(entity_to_guid_call, &a) && a.out.ok() && !(a.out == player)) {
@@ -236,14 +329,21 @@ void step(ULONGLONG now) {
         if (!s.cop) continue;
         const Vec3 at = rt::call<Vec3>(GET_ENTITY_COORDS, s.ped, true);
         const float dx = at.x - me.x, dy = at.y - me.y, dz = at.z - me.z;
-        if (dx * dx + dy * dy + dz * dz > g_settings.range * g_settings.range || rt::call<bool>(IS_PED_DEAD_OR_DYING, s.ped, true))
+        if (dx * dx + dy * dy + dz * dz > g_settings.range * g_settings.range || rt::call<bool>(IS_PED_DEAD_OR_DYING, s.ped, true)) {
             remove_blip(s);
-        else
-            cops.push_back({i, at, rt::call<Guid>(GET_VEHICLE_PED_IS_IN, s.ped, false)});
+            continue;
+        }
+        const Guid vehicle = rt::call<Guid>(GET_VEHICLE_PED_IS_IN, s.ped, false);
+        if (!g_sight_off && now >= s.next_sight) {
+            s.next_sight = now + SightMs;
+            if (sees_player(s.ped, vehicle, at, my_vehicle, me, my_eyes)) s.seen_until = now + SeenHoldMs;
+        }
+        cops.push_back({i, at, vehicle, now < s.seen_until && !hidden});
     }
 
     // Cops in the same vehicle share one bigger dot, carried by the first of them; cops on foot get their own.
-    int dots = 0;
+    // Red: sees you. Flashing red and blue: you're wanted, but this one doesn't see you. Blue: neither.
+    int dots = 0, seeing = 0;
     for (std::size_t i = 0; i < cops.size(); ++i) {
         if (cops[i].group >= 0) {  // shares another cop's dot
             remove_blip(g_slots[cops[i].slot]);
@@ -254,6 +354,7 @@ void step(ULONGLONG now) {
             for (std::size_t j = i + 1; j < cops.size(); ++j)
                 if (cops[j].group < 0 && cops[j].vehicle == cops[i].vehicle) {
                     cops[j].group = int(i);
+                    cops[i].sees |= cops[j].sees;
                     ++members;
                 }
         const Vec3 at = cops[i].at;
@@ -268,18 +369,21 @@ void step(ULONGLONG now) {
                 ++g_replaced;
             }
         }
+        const bool red = cops[i].sees || (g_settings.flash && stars > 0 && g_red);
         if (s.blip) {
-            if (flash) set_colour(s.blip, g_red);
+            if (s.red != red) set_colour(s.blip, red);
         } else if (dots < MaxBlips) {
             s.blip = rt::call<std::uint64_t>(BLIP_ADD_FOR_COORDS, kDotStyle, at) & 0xFFFFFFFF;
             s.big = false;
             if (s.blip) {
-                set_colour(s.blip, g_red);
+                set_colour(s.blip, red);
                 if (g_label) rt::call(BLIP_SET_TEXT_BY_HASH, std::uint32_t(s.blip), g_label);
             }
         }
         if (!s.blip) continue;
+        s.red = red;
         ++dots;
+        seeing += cops[i].sees;
         if (s.big != (members > 1)) {
             s.big = members > 1;
             rt::call<bool>(SET_BLIP_SCALE, std::uint32_t(s.blip), s.big ? BigDotScale : 1.0f);
@@ -289,9 +393,10 @@ void step(ULONGLONG now) {
     static ULONGLONG next_report = 0;
     if (now >= next_report) {
         next_report = now + 60000;
-        rt::log("%zu cops nearby, %d dots, %d replaced in the last minute, %zu waiting for removal.", cops.size(), dots, g_replaced,
-                g_leaving.size());
-        g_replaced = 0;
+        rt::log("%zu cops nearby, %d dots (%d red: they see you), wanted level %d. In the last minute: %d sight checks, %d of them "
+                "by cops in vehicles; %d dots replaced; %zu waiting for removal.", cops.size(), dots, seeing, stars, g_rays, g_car_rays,
+                g_replaced, g_leaving.size());
+        g_replaced = g_rays = g_car_rays = 0;
     }
 }
 

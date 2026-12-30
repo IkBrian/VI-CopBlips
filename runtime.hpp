@@ -99,4 +99,17 @@ R call(std::uint64_t hash, A... a) {
     }
 }
 
+// like call<R>, but tells a failed native from one that returned zero; out only changes on success
+template <class R, class... A>
+bool try_call(std::uint64_t hash, R& out, A... a) {
+    static_assert(!std::is_same_v<R, bool> && sizeof(R) <= 32);
+    Call c{};
+    c.args = c.argv;
+    c.ret = c.retv;
+    (push(c, a), ...);
+    if (!invoke_raw(hash, c)) return false;
+    std::memcpy(&out, c.retv, sizeof(R));
+    return true;
+}
+
 }  // namespace rt

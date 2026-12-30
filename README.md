@@ -5,13 +5,12 @@
 # VI-CopBlips
 
 **Police back on the minimap in *Grand Theft Auto VI* on PC (game build `1.0.2.1`)**<br>
-*GTA VI took the cop dots off the minimap. VI-CopBlips puts them back as red and blue flashing dots, like in GTA V.*
+*GTA VI took the cop dots off the minimap. VI-CopBlips puts them back as red and blue dots, and shows which cops see you.*
 
 <a href="https://github.com/IkBrian/VI-CopBlips/releases/latest"><img src="https://img.shields.io/badge/Download-VI--CopBlips.dll-c9349b?style=for-the-badge&logo=github&logoColor=white" alt="Download VI-CopBlips.dll"></a>
 
 [![Release](https://img.shields.io/github/v/release/IkBrian/VI-CopBlips?style=flat-square&color=c9349b&label=release&labelColor=1d0a33)](https://github.com/IkBrian/VI-CopBlips/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/IkBrian/VI-CopBlips/total?style=flat-square&color=8e2a8c&labelColor=1d0a33)](https://github.com/IkBrian/VI-CopBlips/releases)
-![Cost](https://img.shields.io/badge/cost-~0.02_ms-4fe0a6?style=flat-square&labelColor=1d0a33)
 ![One DLL](https://img.shields.io/badge/install-one_DLL-ff9b55?style=flat-square&labelColor=1d0a33)
 ![Runner compatible](https://img.shields.io/badge/runner-compatible-b56bff?style=flat-square&labelColor=1d0a33)
 [![License](https://img.shields.io/github/license/IkBrian/VI-CopBlips?style=flat-square&color=f36a78&labelColor=1d0a33)](LICENSE)
@@ -30,7 +29,7 @@
 <table>
 <tr>
 <td width="50%"><img src="docs/modpage/gallery-1-minimap.png" alt="Every officer within 200 m gets a dot that follows them"></td>
-<td width="50%"><img src="docs/modpage/gallery-3-flash.png" alt="The dots switch between red and blue every half second"></td>
+<td width="50%"><img src="docs/modpage/gallery-3-flash.png" alt="When you're wanted, cops who don't see you flash red and blue"></td>
 </tr>
 <tr>
 <td colspan="2" align="center"><img src="docs/modpage/gallery-2-vehicles.png" width="640" alt="Cops in one car share a bigger dot; on foot each has their own"></td>
@@ -46,11 +45,16 @@
 ## Features
 
 - **Cop dots:** every police officer within 200 m gets a dot on the minimap and the big map, and it follows them around.
-- **Red and blue:** the dots flash between red and blue every half second, like in GTA V.
-- **Police cars:** cops in the same car share one bigger dot. When they get out, each gets their own small dot.
+- **Who sees you:** the colour tells you what each cop knows.
+  - **Red:** this cop sees you: you're within 60 m, in front of them, with nothing solid in between. Crouching or lying
+    down behind something low hides you.
+  - **Flashing red and blue:** you're wanted, but this cop doesn't see you right now.
+  - **Blue:** you're not wanted, and this cop doesn't see you.
+- **Police cars:** cops in the same car share one bigger dot, which turns red if any of them sees you. When they get out, each gets their own small dot.
 - **Gone when it's over:** a dot disappears when its cop dies or moves out of range.
 - **Minimap only:** nothing is drawn over the cops themselves in the world.
-- **Tiny cost:** about 0.02 ms per police search, ten a second, plus a quick move of each dot every frame.
+- **Light:** police are looked for ten times a second, each cop's sight is checked about twice a second, and moving the
+  dots every frame is quick.
 - **One DLL:** drop it in, no other mods needed. It never touches your save files.
 
 ---
@@ -120,7 +124,10 @@ The other settings are at the top of `VI-CopBlips.cpp`. Change them and [build](
 
 | Setting | Default |
 | --- | --- |
-| Colour switch speed | 500 ms |
+| Colour switch speed (wanted, not seen) | 500 ms |
+| How far cops see | 60 m |
+| How wide cops see | 75° to either side |
+| Always noticed within | 3 m |
 | Shared car dot size | 1.4× |
 | Most dots at once | 40 |
 
@@ -152,7 +159,10 @@ The other settings are at the top of `VI-CopBlips.cpp`. Change them and [build](
 
 - Ten times a second, it looks for police in the game's list of people. In between, it moves their dots on every
   game frame, so they glide instead of jumping.
-- Each person is checked once, when they appear, so the work per update stays tiny: about 0.02 ms in testing.
+- Whether someone is a cop is checked once, when they appear, so the work per update stays small.
+- A cop sees you when you're in front of them and a straight line from their eyes to yours hits nothing solid. Glass,
+  wire fences, people, held guns and the vehicles you're both in don't block it. While you're wanted, the game also
+  knows whether any cop has you in view; when it says none does, no dot is red.
 - The dots are the game's own map blips, with the game's person-dot style and its red and blue colours.
 - It never touches your save files. A log is written to `mods\VI-CopBlips.log`.
 - **VISE version:** it doesn't hook the game itself. It runs on VISE's script tick and calls the game through VISE's
@@ -229,7 +239,7 @@ This creates `VI-CopBlips.asi` for the runner's `plugins` folder.
 <td align="center" width="50%" valign="top">
 <a href="https://github.com/IkBrian/VI-CopBlips"><img src="docs/modpage/banner.png" alt="VI-CopBlips"></a><br>
 <b>VI-CopBlips</b><br>
-<sub>Red and blue flashing cop dots back on the minimap</sub><br><br>
+<sub>Red and blue cop dots back on the minimap</sub><br><br>
 <img src="https://img.shields.io/badge/you're_here-555?style=flat-square" alt="You're here">
 </td>
 <td align="center" width="50%" valign="top">
@@ -260,6 +270,10 @@ This creates `VI-CopBlips.asi` for the runner's `plugins` folder.
 - The VISE version was contributed by **[OGShotz](https://github.com/OGShotz)**.
 - Smooth, every-frame dot movement was contributed by **[FluidExtractor](https://github.com/FluidExtractor)**.
 - In-game settings use **[Native Settings](https://gitlab.com/rdtg/native-settings)** by rdtg (optional, not included).
+- How the mod tells whether a cop sees you follows the Police sight option of
+  **[VINCØ](https://github.com/BattleOnTheRock/VINCO)** by BattleOnTheRock: the viewing angle, the 3 m rule and the
+  game's own answer while you're wanted. **[The Contractor](https://github.com/ZazaTsar/the-contractor)** by ZazaTsar
+  noted that the game's per-person check sees through walls. No code from either is included.
 - See [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt) for all licenses.
 - Made by **[IkBrian](https://github.com/IkBrian)**.
 
