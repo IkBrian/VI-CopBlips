@@ -27,6 +27,11 @@
         <choice value="150" label="150 m" />
         <choice value="200" label="200 m" />
       </row>
+      <row label="Keep minimap when wanted" help="On: a minimap set to dynamic stays on screen while the police look for you. Off: the game decides. Changes right away."
+           mode="restart" file="VI-CopBlips.ini" key="minimap" kind="toggle" default="0">
+        <choice value="0" label="Off" />
+        <choice value="1" label="On" />
+      </row>
     </section>
   </tab>
 </native-settings>
