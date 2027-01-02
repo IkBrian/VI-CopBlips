@@ -111,10 +111,11 @@ within a second or so, without restarting the game. Without the file, the defaul
 
 | Setting | Values | Default |
 | --- | --- | --- |
-| `show` | `0` never, `1` only while you are wanted, `2` always | `2` |
+| `show` | `0` never, `1` only while the police look for you, `2` always | `2` |
 | `flash` | `1` cops who are after you but don't see you flash red and blue, `0` they stay blue | `1` |
 | `sight` | `1` a dot turns red when that cop sees you, `0` the colour says nothing and all dots flash (as before 1.3.0) | `1` |
 | `range` | 25 to 500 metres | `200` |
+| `minimap` | `1` a minimap set to dynamic stays on screen while the police look for you, `0` the game decides | `0` |
 
 **In the game's own Settings menu:** with [Native Settings](https://gitlab.com/rdtg/native-settings) by rdtg, players can
 change them from the game's Settings menu. With the game closed, paste the section from

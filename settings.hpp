@@ -9,6 +9,7 @@ struct Settings {
     bool flash = true;      // false: the dots stay blue
     bool sight = true;      // red = this cop sees you; false: the colour says nothing
     float range = 200.0f;   // metres
+    bool minimap = false;   // true: a minimap set to dynamic stays on screen while the police look for you
     bool operator==(const Settings&) const = default;
 };
 
@@ -34,6 +35,7 @@ inline Settings parse_settings(const std::string& text) {
         if (key == "show" && (n == 0 || n == 1 || n == 2)) out.show = int(n);
         else if (key == "flash" && (n == 0 || n == 1)) out.flash = n == 1;
         else if (key == "sight" && (n == 0 || n == 1)) out.sight = n == 1;
+        else if (key == "minimap" && (n == 0 || n == 1)) out.minimap = n == 1;
         else if (key == "range" && n >= 25 && n <= 500) out.range = float(n);
     }
     return out;

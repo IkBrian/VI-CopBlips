@@ -6,6 +6,8 @@ struct FakeBlip { int owner; Vec3 at; bool red, blue; };
 static std::map<std::uint32_t, FakeBlip> blips;
 static std::uint32_t next_id = 100;
 static int script = 1, wanted = 0, fails = 0;
+static int crime = -1;                // an incident without a star yet
+static struct { std::uint64_t list = 0x800000; std::uint32_t name = 0; int count = 0, holds = 0, releases = 0; bool fault = false; } hud;
 static int evasion = 1, wall = 0;  // the game's own "a cop sees you"; something solid in the way
 static Vec3 ahead{-1, 0, 0};       // the way every cop faces: towards the player
 static bool colour_needs_owner = false, set_needs_owner = false, dead[4]{};
@@ -16,10 +18,18 @@ std::uintptr_t game_base() { return 0x100000000; }
 vise_status_t attach(const vise_host_api_v1*) { return VISE_OK; }
 void detach() {}
 void log(const char*, ...) {}
-bool guarded(void (*)(void*), void* p) { auto* a = static_cast<GuidArgs*>(p); a->out = {(a->entity - 0x500000) / 0x100 + 1, 7}; return true; }
+bool guarded(void (*fn)(void*), void* p) {
+    if (fn == hold_context_call) { ++hud.holds; if (hud.fault) return false; ++hud.count; *static_cast<int*>(p) = 5; return true; }
+    if (fn == release_context_call) { ++hud.releases; hud.count -= *static_cast<int*>(p) == 5; *static_cast<int*>(p) = -1; return true; }
+    auto* a = static_cast<GuidArgs*>(p); a->out = {(a->entity - 0x500000) / 0x100 + 1, 7}; return true; }
 bool read_memory(std::uintptr_t a, void* out, std::size_t n) {
     std::uint64_t v = 0;
     if (a == game_base() + PED_POOL) v = 0x600000;
+    else if (a == game_base() + HUD_CONTEXTS) v = hud.list;
+    else if (a == hud.list + 8) v = 0x900000;
+    else if (a == hud.list + 0x10) v = 2;
+    else if (a == 0x900000) v = 0x1234;
+    else if (a == 0x900008) v = hud.name;
     else if (a == 0x600000) v = 0x500000;
     else if (a == 0x600008) v = 0x100;
     else if (a == 0x60000C) v = 4;
@@ -40,6 +50,7 @@ bool invoke_raw(std::uint64_t h, Call& c) {
     else if (h == IS_PED_A_COP) c.retv[0] = 1;
     else if (h == IS_PED_DEAD_OR_DYING) c.retv[0] = dead[ped];
     else if (h == GET_PLAYER_WANTED_LEVEL) put(wanted);
+    else if (h == GET_WANTED_INCIDENT_FOR_PED) put(wanted > 0 ? 3 : crime);
     else if (h == GET_EVASION_STATE_FOR_PED) put(evasion);
     else if (h == GET_ENTITY_FORWARD_VECTOR) put(ahead);
     else if (h == START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE) c.retv[0] = 1;
@@ -61,7 +72,7 @@ static ULONGLONG t = 1000;
 static void run(int steps, bool alternate = false) { while (steps--) { if (alternate) script = 3 - script; step(t += 100); follow(); } }
 int main() {
     check(parse_settings("") == Settings{}, "no file: as the original mod");
-    check(parse_settings("\xEF\xBB\xBFshow = 1\r\n;flash = 1\r\nflash=0\r\nrange = 150\r\n") == Settings{1, false, true, 150}, "reads values, BOM, CRLF, comments");
+    check(parse_settings("\xEF\xBB\xBFshow = 1\r\n;flash = 1\r\nflash=0\r\nrange = 150\r\n") == Settings{1, false, true, 150, false}, "reads values, BOM, CRLF, comments");
     check(parse_settings("show = 7\nflash = x\nrange = 9999\n") == Settings{}, "bad values keep the defaults");
     evasion = 0; write_ini("show = 1\nflash = 0\nrange = 150\n");
     run(3); check(blips.empty(), "not wanted: no dots");
@@ -90,6 +101,18 @@ int main() {
     dead[1] = true; run(3, true); check(blips.size() == 2, "a dead cop loses its dot");
     states[2] = 0x20000; run(3, true); check(blips.size() == 1, "a cop that left loses its dot");
     write_ini("show = 0\nflash = 1\nrange = 200\n"); run(14, true); check(blips.empty() && g_leaving.empty(), "never: nothing left on the map");
+    // the minimap while the police look for you
+    const auto held = [](int n, const char* what) { run(12); check(hud.count == n, what); };
+    dead[1] = false; states[2] = 0x30001; pos[1].x = 50; script = 1; wanted = 2; held(0, "minimap off by default");
+    write_ini("show = 0\nminimap = 1\n"); held(0, "context not in the game's list: nothing is called"); check(!hud.holds, "really nothing");
+    hud.name = kMinimapContext; held(1, "wanted: held once, also without dots"); check(hud.holds == 1 && blips.empty(), "and not again every step");
+    wanted = 0; held(0, "no longer wanted: let go"); check(hud.releases == 1, "once");
+    crime = 0; write_ini("show = 1\nminimap = 1\n"); held(1, "looked for without a star: held"); check(!blips.empty(), "and the dots show");
+    write_ini("show = 1\nminimap = 0\n"); held(0, "switched off meanwhile: let go"); write_ini("show = 1\nminimap = 1\n"); held(1, "and on again");
+    hud.list = 0x810000; hud.count = 0; crime = -1; const int before = hud.releases; held(0, "a new list: the old hold is forgotten"); check(hud.releases == before, "without a call");
+    crime = 0; held(1, "held in the new list"); vise_plugin_shutdown(nullptr); check(hud.count == 0, "let go when the mod stops");
+    hud.fault = true; held(0, "a call that fails"); const int tries = hud.holds; run(20); check(hud.holds == tries, "isn't made again");
+    crime = -1; write_ini("show = 0\n"); run(14);
     std::remove("VI-CopBlips.ini");
     std::printf(fails ? "%d FAILED\n" : "all passed\n", fails);
     return fails;

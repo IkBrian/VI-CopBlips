@@ -66,6 +66,13 @@ constexpr std::uint64_t kNatives[] = {PLAYER_PED_ID, GET_ENTITY_COORDS, GET_PED_
 
 constexpr std::uintptr_t PED_POOL = 0x0ABB6918;       // pointer to {storage, u32 stride, u32 capacity, ..., +0x28 slot states, +0x30 mask}
 constexpr std::uintptr_t ENTITY_TO_GUID = 0x002A6520;  // void (entity*, Guid* out, int 2)
+// What the HUD shows goes by a list of contexts, each with a count of those who hold it up: {.., +0x08 rows of {u32 hash,
+// i32 count}, +0x10 u16 number of rows}. The game's own scripts hold one up and let go of it with these two functions.
+constexpr std::uintptr_t HUD_CONTEXTS = 0x0A02D008;         // pointer to the list
+constexpr std::uintptr_t HOLD_HUD_CONTEXT = 0x00450A00;     // bool (int* handle, u32 context, bool)
+constexpr std::uintptr_t RELEASE_HUD_CONTEXT = 0x015448E0;  // void (int* handle)
+// The game holds this one up for the first minute or so of a police search. Only the minimap asks for it.
+constexpr std::uint32_t kMinimapContext = 0x6936C82F;
 constexpr std::uint32_t kCopGroup = 0xA49E591C;        // joaat("COP"), confirmed in game
 // The game's person-dot blip style and its red/blue colour modifiers.
 constexpr std::uint32_t kDotStyle = 0x811F9939;
@@ -170,8 +177,8 @@ void load_settings() {
     if (!ok || !n) return;
     seen = info.ftLastWriteTime;
     g_settings = parse_settings(std::string(text, n));
-    rt::log("Settings: show %d (0 never, 1 when wanted, 2 always), flash %d, sight %d, range %.0f m.", g_settings.show,
-            int(g_settings.flash), int(g_settings.sight), g_settings.range);
+    rt::log("Settings: show %d (0 never, 1 when wanted, 2 always), flash %d, sight %d, range %.0f m, minimap %d.", g_settings.show,
+            int(g_settings.flash), int(g_settings.sight), g_settings.range, int(g_settings.minimap));
 }
 
 // Whether nothing solid is between two points. Neither of the two vehicles ("none" on foot) blocks the view.
@@ -226,10 +233,9 @@ bool sees_player(Guid cop, Guid cop_vehicle, const Vec3& at, Guid my_vehicle, co
 
 // While you're wanted the game keeps its own answer to "does any cop see the player". True only when it
 // clearly says no; when it can't be asked, the cops' own checks decide.
-bool out_of_sight(Guid player) {
-    int incident = -1, state = -1;
-    return rt::try_call(GET_WANTED_INCIDENT_FOR_PED, incident, player, 0, false) && incident >= 0 &&
-           rt::try_call(GET_EVASION_STATE_FOR_PED, state, player, 0, false) && state == 0;
+bool out_of_sight(Guid player, int incident) {
+    int state = -1;
+    return incident >= 0 && rt::try_call(GET_EVASION_STATE_FOR_PED, state, player, 0, false) && state == 0;
 }
 
 struct GuidArgs {
@@ -241,6 +247,56 @@ void entity_to_guid_call(void* p) {
     reinterpret_cast<void (*)(void*, Guid*, int)>(rt::game_base() + ENTITY_TO_GUID)(reinterpret_cast<void*>(a->entity), &a->out, 2);
 }
 
+// Keeping a dynamic minimap on screen. The game still hides it for its menus and scenes, and fades it out afterwards.
+struct MinimapHold {
+    std::uintptr_t list = 0;  // the game's list when the context was taken; 0 = not held
+    int handle = -1;
+    ULONGLONG since = 0;
+    bool off = false;  // a call failed inside the game; no more are made until the next start
+} g_minimap;
+
+// The list, or 0 when the context isn't in it: the game would then write past its end.
+std::uintptr_t minimap_context_list() {
+    std::uintptr_t list = 0, rows = 0;
+    std::uint16_t count = 0;
+    if (!rt::read_memory(rt::game_base() + HUD_CONTEXTS, &list, 8) || !list || !rt::read_memory(list + 8, &rows, 8) || !rows ||
+        !rt::read_memory(list + 0x10, &count, 2))
+        return 0;
+    for (std::uint32_t i = 0; i < count; ++i) {
+        std::uint32_t hash = 0;
+        if (!rt::read_memory(rows + i * 8, &hash, 4)) return 0;
+        if (hash == kMinimapContext) return list;
+    }
+    return 0;
+}
+
+void hold_context_call(void* handle) {
+    reinterpret_cast<bool (*)(int*, std::uint32_t, bool)>(rt::game_base() + HOLD_HUD_CONTEXT)(static_cast<int*>(handle), kMinimapContext, true);
+}
+void release_context_call(void* handle) {
+    reinterpret_cast<void (*)(int*)>(rt::game_base() + RELEASE_HUD_CONTEXT)(static_cast<int*>(handle));
+}
+
+void keep_minimap(bool keep, int stars, ULONGLONG now) {
+    if (g_minimap.off || keep == (g_minimap.list != 0)) return;
+    const std::uintptr_t list = minimap_context_list();
+    if (keep) {
+        if (!list) return;  // not there yet; next step
+        g_minimap.handle = -1;
+        if (!rt::guarded(hold_context_call, &g_minimap.handle)) {
+            g_minimap.off = true;
+            return rt::log("The minimap can't be kept on screen: the game refused.");
+        }
+        g_minimap.list = list;
+        g_minimap.since = now;
+        return rt::log("Minimap kept on screen (wanted level %d).", stars);
+    }
+    // a list that was made anew no longer has our hold
+    if (list == g_minimap.list && !rt::guarded(release_context_call, &g_minimap.handle)) g_minimap.off = true;
+    g_minimap.list = 0;
+    rt::log("Minimap back to the game's own setting after %llu s.", (now - g_minimap.since) / 1000);
+}
+
 void step(ULONGLONG now) {
     static ULONGLONG next_settings = 0;
     if (now >= next_settings) {
@@ -249,14 +305,22 @@ void step(ULONGLONG now) {
     }
     if (!g_leaving.empty()) retry_removals();
     const Guid player = rt::call<Guid>(PLAYER_PED_ID, 0);
-    if (!player.ok() || g_settings.show == Settings::Never) return remove_all();
+    if (!player.ok()) {
+        keep_minimap(false, 0, now);
+        return remove_all();
+    }
     int stars = 0;
     if (!rt::try_call(GET_PLAYER_WANTED_LEVEL, stars, player)) {
         static bool told = false;
         if (!told) rt::log("The wanted level can't be read; cops who don't see you always stay blue.");
         told = true;
     }
-    if (g_settings.show == Settings::WhenWanted && stars <= 0) return remove_all();
+    // The police can be looking for you before you have a star; the game then has an incident for you all the same.
+    int incident = -1;
+    if (!rt::try_call(GET_WANTED_INCIDENT_FOR_PED, incident, player, 0, false)) incident = -1;
+    const bool hunted = stars > 0 || incident >= 0;
+    keep_minimap(g_settings.minimap && hunted, stars, now);
+    if (g_settings.show == Settings::Never || (g_settings.show == Settings::WhenWanted && !hunted)) return remove_all();
     const Vec3 me = rt::call<Vec3>(GET_ENTITY_COORDS, player, true);
     static bool label_checked = false;
     if (!label_checked) {
@@ -287,7 +351,7 @@ void step(ULONGLONG now) {
     }
 
     const bool sight = g_settings.sight && !g_sight_off;
-    const bool hidden = sight && stars > 0 && out_of_sight(player);
+    const bool hidden = sight && stars > 0 && out_of_sight(player, incident);
     const Guid my_vehicle = rt::call<Guid>(GET_VEHICLE_PED_IS_IN, player, false);
     int stance = 0;
     if (!my_vehicle.ok()) rt::try_call(GET_PED_MODE, stance, player);
@@ -453,6 +517,7 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host) {
         host->unregister_tick(host->ctx, g_tick_handle);
         g_tick_handle = {};
     }
+    keep_minimap(false, 0, GetTickCount64());
     remove_all();
     retry_removals();
     g_slots.clear();
