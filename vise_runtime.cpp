@@ -7,7 +7,7 @@
 namespace rt {
 namespace {
 constexpr std::uint32_t SupportedTimestamp = 0x6AF783D4;
-constexpr std::uint64_t SupportedImageSize = 0x0B06D000;
+constexpr std::uint64_t SupportedImageSize = 0x0B06D000;  // at least: runners that start the game natively add sections at its end
 const vise_host_api_v1* g_host = nullptr;
 std::uintptr_t g_base = 0;
 
@@ -23,7 +23,7 @@ vise_status_t attach(const vise_host_api_v1* host) {
     image.size = sizeof(image);
     const auto status = host->target_image(host->ctx, &image);
     if (status != VISE_OK) return status;
-    if (image.coff_timestamp != SupportedTimestamp || image.image_size != SupportedImageSize || !image.base_address) {
+    if (image.coff_timestamp != SupportedTimestamp || image.image_size < SupportedImageSize || !image.base_address) {
         constexpr char message[] = "VI-CopBlips: only game build 1.0.2.1 is supported.";
         host->log(host->ctx, VISE_LOG_WARN, {message, sizeof(message) - 1});
         return VISE_ERR_NOT_SUPPORTED;

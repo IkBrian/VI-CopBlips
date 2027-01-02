@@ -144,6 +144,8 @@ The other settings are at the top of `VI-CopBlips.cpp`. Change them and [build](
 
 - **No dots at all:** check that your game is build 1.0.2.1. If you use VISE, you need `VI-CopBlips.asi` in `plugins`
   instead of the DLL: the DLL doesn't start when VISE is running.
+- **"only game build 1.0.2.1 is supported" in VISE's log:** this also happened on build 1.0.2.1 with runners that start the
+  game natively. Update to 1.4.0.
 - **Black screen after the loading screen:** you probably have VISE and `VI-CopBlips.dll` from before 1.3.0. Delete the DLL
   from `mods` and use `VI-CopBlips.asi` in `plugins`.
 - **No dots right after starting:** they appear once you're in the world, not in the menus or loading screens.
@@ -275,6 +277,9 @@ This creates `VI-CopBlips.asi` for the runner's `plugins` folder.
 - Smooth, every-frame dot movement was contributed by **[FluidExtractor](https://github.com/FluidExtractor)**.
 - The settings file, and dots that no longer stay behind on the map with VISE, were contributed by
   **[JGtm](https://github.com/JGtm)**.
+- The option that keeps a dynamic minimap on screen while the police look for you was contributed by
+  **[JGtm](https://github.com/JGtm)**. How to do that in the game follows
+  **[Open Carry](https://github.com/inerthel-agi/open-carry)** by inerthel-agi.
 - Colours that show which cops see you were contributed by **[FluidExtractor](https://github.com/FluidExtractor)**.
 - In-game settings use **[Native Settings](https://gitlab.com/rdtg/native-settings)** by rdtg (optional, not included).
 - How the mod tells whether a cop sees you follows the Police sight option of
